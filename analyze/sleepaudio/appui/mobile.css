@@ -417,7 +417,17 @@ a { color: inherit; }
 .tag.talk { --c: var(--talk); }
 .tag.cough { --c: var(--cough); }
 .tag.gap { --c: var(--gap); }
+.tag.breath { --c: var(--accent); }
+.tag.env, .tag.unclear { --c: var(--muted); }
+.tag.corrected { border-style: dashed; }
 [data-theme="light"] .tag.snore { --c: #8f5c12; }
+.sum-corr {
+  margin: 10px 0 0;
+  padding-top: 9px;
+  border-top: 1px dashed var(--line);
+  color: var(--accent);
+  font: 500 11.5px/1.5 var(--font-sans);
+}
 
 .pill-btn {
   display: inline-flex;

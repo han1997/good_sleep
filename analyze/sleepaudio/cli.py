@@ -52,6 +52,11 @@ def _build_parser() -> argparse.ArgumentParser:
     c.add_argument("dirs", nargs="+", help="directories containing summary.json")
     c.add_argument("--out", default="kits/compare")
 
+    cal = sub.add_parser("calibrate", help="audit labels -> confusion matrix, threshold hints, training CSV")
+    cal.add_argument("root", help="directory containing session-* dirs, or one session directory")
+    cal.add_argument("--out", default="calibration", help="output folder (default: calibration)")
+    cal.add_argument("--config", default=None, help="base JSON config for threshold search")
+
     return p
 
 
@@ -107,6 +112,16 @@ def main(argv: list[str] | None = None) -> int:
         md = write_compare(args.dirs, args.out)
         print(md.read_text(encoding="utf-8"))
         print(f"written: {md}")
+        return 0
+
+    if args.command == "calibrate":
+        from .calibrate import calibrate
+        cfg = Config.from_json(args.config) if args.config else Config()
+        res = calibrate(args.root, args.out, cfg)
+        print(f"sessions: {res['sessions']} (labelled {res['labeled_sessions']}) | "
+              f"event labels: {res['event_labels']} | gap labels: {res['gap_labels']}")
+        print(f"report: {res['markdown']}")
+        print(f"data:   {res['out']}/labeled_events.csv, labeled_gaps.csv, calibration.json")
         return 0
 
     sources, label, meta, source_path = _resolve_input(args.input)

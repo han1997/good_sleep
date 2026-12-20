@@ -114,6 +114,7 @@
 
   function hydrateNight(raw) {
     const night = raw;
+    night._baseStats = Object.assign({}, raw.stats || {});
     const byKey = {};
     (night.events || []).forEach(function (e) { e.key = e.kind + '@' + e.start; byKey[e.key] = e; });
     (night.gaps || []).forEach(function (g) { g.key = 'gap@' + g.start; byKey[g.key] = g; });
@@ -228,6 +229,7 @@
       else store.audit[n.id][op.key] = op.verdict === 'wrong'
         ? { v: 'wrong', label: op.label || '' } : { v: 'right' };
     });
+    NIGHTS.forEach(recomputeStats);
     if (!nightById(store.nightId)) store.nightId = LATEST ? LATEST.id : null;
   }
 
@@ -375,6 +377,69 @@
     return (m && m[key]) || null;
   }
   function activeNight() { return nightById(store.nightId) || NIGHTS[0] || null; }
+  function effectiveKind(night, it) {
+    const j = getJudged(night, it.key);
+    return (j && j.v === 'wrong' && j.label) ? j.label : it.kind;
+  }
+  function gapVoided(night, g) {
+    const j = getJudged(night, g.key);
+    return !!(j && j.v === 'wrong' && (j.label === 'notgap' || j.label === 'other' || j.label === 'breath'));
+  }
+
+  /* Recompute display stats from auto results + human corrections.
+     A wrong event label moves its duration out of the auto class and into the
+     corrected one; a gap judged as notgap/other/breath stops counting as a gap.
+     Episode durations are merged spans (approximate vs raw-event seconds). */
+  function recomputeStats(night) {
+    const base = night._baseStats || night.stats || {};
+    const s = Object.assign({}, base);
+    const duration = Number(base.duration || (night.reg && night.reg.duration) || 0);
+    let snoreS = Number(base.snoreS || 0), talkS = Number(base.talkS || 0), coughS = Number(base.coughS || 0);
+    let sn = 0, tk = 0, ck = 0, corrected = 0;
+    (night.events || []).forEach(function (e) {
+      const j = getJudged(night, e.key);
+      let k = e.kind;
+      if (j && j.v === 'wrong' && j.label && j.label !== e.kind) {
+        k = j.label;
+        corrected++;
+        const d = Number(e.dur || 0);
+        if (e.kind === 'snore') snoreS -= d; else if (e.kind === 'talk') talkS -= d; else if (e.kind === 'cough') coughS -= d;
+        if (k === 'snore') snoreS += d; else if (k === 'talk') talkS += d; else if (k === 'cough') coughS += d;
+      }
+      if (k === 'snore') sn++; else if (k === 'talk') tk++; else if (k === 'cough') ck++;
+    });
+    snoreS = Math.max(0, snoreS); talkS = Math.max(0, talkS); coughS = Math.max(0, coughS);
+
+    let gapRemovedDur = 0;
+    const keptGaps = [];
+    (night.gaps || []).forEach(function (g) {
+      if (gapVoided(night, g)) gapRemovedDur += Number(g.dur || 0);
+      else keptGaps.push(g);
+    });
+    let longest = 0;
+    keptGaps.forEach(function (g) { longest = Math.max(longest, Number(g.dur || 0)); });
+
+    s.snoreS = +snoreS.toFixed(1);
+    s.talkS = +talkS.toFixed(1);
+    s.coughS = +coughS.toFixed(1);
+    s.snorePct = duration > 0 ? +(snoreS / duration * 100).toFixed(1) : 0;
+    s.snoreEpisodes = sn; s.talkEpisodes = tk; s.coughEpisodes = ck;
+    if (Array.isArray(night.gaps)) {
+      s.gaps = keptGaps.length;
+      s.longestGap = Math.round(longest * 10) / 10;
+    }
+    const audibleS = snoreS + talkS + coughS;
+    const baseCueS = Number(base.cueS || 0);
+    const baseGapS = Math.max(0, baseCueS - Number(base.audibleS || 0));
+    const cueS = Math.max(0, audibleS + Math.max(0, baseGapS - gapRemovedDur));
+    s.audibleS = +audibleS.toFixed(1);
+    s.cueS = +cueS.toFixed(1);
+    s.cueShare = duration > 0 ? cueS / duration : Number(base.cueShare || 0);
+    s.corrected = corrected;
+    s.gapCorrected = keptGaps.length === (night.gaps || []).length ? 0 : (night.gaps || []).length - keptGaps.length;
+    night.stats = s;
+  }
+
   function auditStats(night) {
     const m = store.audit[night.id] || {};
     let done = 0, right = 0, wrong = 0;
@@ -1222,7 +1287,8 @@
     snore: '判据：低频 &lt;500 Hz 占比 ≥45%、高频 &gt;2 kHz ≤45%、过零率低、平坦度 ≤0.22。间隔 ≤1.2 秒的短事件合并成一段，所以一次鼾声可能是一行长段。',
     talk: '1.5–20 秒、过零率 0.035–0.35、质心 400–4500 Hz、平坦度 ≥0.07。过短的“人声”可能只是床响。',
     cough: '≤0.9 秒的宽带爆发：高频占比 ≥50%、过零率 ≥0.25、平坦度 ≥0.15。听到低沉“呼噜”多半是判错了。',
-    gap: '规则：鼾声结束 → 8–45 秒安静（峰值不超过底噪 +5 dB）→ 下一次声音。这是候选，不是 AHI；没有血氧，无法区分无声的低通气。'
+    gap: '规则：鼾声结束 → 8–45 秒安静（峰值不超过底噪 +5 dB）→ 下一次声音。这是候选，不是 AHI；没有血氧，无法区分无声的低通气。',
+    corrected: '人工核验判错的片段：事件行用「实际：…」替代自动标签，并从原类别的段数与鼾声占比中扣除；间隙若标为“不是间隙 / 期间有声音 / 呼吸声”则不再计入间隙统计。'
   };
 
   function floorNote(floor) {
@@ -1260,18 +1326,23 @@
   function eventTabs(night) {
     const a = auditStats(night);
     const st = night.stats;
-    return [
+    const tabs = [
       { id: 'audit', label: '待核验', count: a.pending },
       { id: 'snore', label: '鼾声', count: st.snoreEpisodes },
       { id: 'talk', label: '梦话', count: st.talkEpisodes },
-      { id: 'cough', label: '咳嗽', count: st.coughEpisodes },
-      { id: 'gap', label: '间隙', count: st.gaps }
+      { id: 'cough', label: '咳嗽', count: st.coughEpisodes }
     ];
+    if (st.corrected || st.gapCorrected) tabs.push({ id: 'corrected', label: '已修正', count: st.corrected + st.gapCorrected });
+    tabs.push({ id: 'gap', label: '间隙', count: st.gaps });
+    return tabs;
   }
 
   function rowHTML(night, it, tab) {
     const judged = getJudged(night, it.key);
     const isGap = it.kind === 'gap';
+    const corrected = !isGap && judged && judged.v === 'wrong' && judged.label && judged.label !== it.kind;
+    const tagKind = corrected ? judged.label : it.kind;
+    const tagText = corrected ? '实际：' + (REASONS[judged.label] || judged.label) : KIND_LABEL[it.kind];
     let stateCls = '', iconName = 'play';
     if (judged) {
       if (judged.v === 'right') { stateCls = 'ok'; iconName = 'check'; }
@@ -1281,7 +1352,9 @@
     if (judged) {
       flag = judged.v === 'right'
         ? '<span class="ev-flag ok">已标：判对</span>'
-        : '<span class="ev-flag bad">判错 · ' + esc(REASONS[judged.label] || '未说明') + '</span>';
+        : corrected
+          ? '<span class="ev-flag bad">已修正 · 原判' + esc(KIND_LABEL[it.kind] || it.kind) + '</span>'
+          : '<span class="ev-flag bad">判错 · ' + esc(REASONS[judged.label] || '未说明') + '</span>';
     }
     const cCls = confClass(it.conf);
     let meta;
@@ -1295,7 +1368,7 @@
     }
     return '<button class="ev-item" type="button" data-key="' + it.key + '">' +
       '<span class="ev-main"><span class="ev-top"><b class="ev-time">' + wall(night, it.start) + '</b>' +
-      '<span class="tag ' + it.kind + '"><i></i>' + KIND_LABEL[it.kind] + '</span>' +
+      '<span class="tag ' + tagKind + (corrected ? ' corrected' : '') + '"><i></i>' + tagText + '</span>' +
       '<span class="ev-dur">' + it.dur.toFixed(1) + ' 秒</span></span>' +
       '<span class="ev-meta">' + flag + meta + '</span></span>' +
       '<span class="ev-state ' + stateCls + '">' + icon(iconName, 15) + '</span></button>';
@@ -1314,8 +1387,17 @@
 
     let items;
     if (tab === 'audit') items = night.auditSorted;
-    else if (tab === 'gap') items = night.gapsSorted;
-    else items = night.events.filter(function (e) { return e.kind === tab; }).sort(function (a, b) { return a.start - b.start; });
+    else if (tab === 'gap') items = night.gapsSorted.filter(function (g) { return !gapVoided(night, g); });
+    else if (tab === 'corrected') {
+      const changedEvents = night.events.filter(function (e) { return effectiveKind(night, e) !== e.kind; });
+      const changedGaps = (night.gaps || []).filter(function (g) { return gapVoided(night, g); });
+      items = changedEvents.concat(changedGaps);
+    }
+    else items = night.events.filter(function (e) { return effectiveKind(night, e) === tab; });
+
+    if (tab !== 'audit' && tab !== 'gap') {
+      items = items.slice().sort(function (a, b) { return a.start - b.start; });
+    }
 
     const rows = items.slice(0, store.reportLimit);
     if (!rows.length) html += '<p class="empty-row" style="padding:28px 0;text-align:center;color:var(--muted);font-size:13px">没有检测到该类型事件。</p>';
@@ -1328,25 +1410,11 @@
     zone.innerHTML = html;
   }
 
-  function renderReport() {
-    const night = activeNight();
+  function summaryCardHTML(night) {
     const st = night.stats;
-    if (store.reportTab === 'audit' && !night.audit.length) store.reportTab = 'snore';
-    reportDirty = false;
-    const sc = $('#reportScroll');
     const C = 2 * Math.PI * 30;
     const pct = st.snorePct;
-
-    let html = '';
-    html += '<header class="top-head"><div><p class="eyebrow">NIGHT REPORT</p><h1 class="v-title">夜间报告</h1></div>' +
-      '<button class="pill-btn" id="nightSwitchR" type="button" aria-label="切换夜晚">' +
-      '<span data-icon="calendar" data-icon-size="15"></span>' + night.reg.label +
-      '<span data-icon="chevron-down" data-icon-size="14"></span></button></header>';
-    html += '<p class="report-meta">' + night.reg.date + ' · ' + night.reg.plan + ' · ' +
-      night.reg.startClock + ' – ' + night.reg.endClock + ' · ' + humanDur(night.reg.duration) + '</p>';
-
-    /* summary */
-    html += '<section class="card summary-card" aria-label="昨晚概览">' +
+    return '<section class="card summary-card" aria-label="昨晚概览">' +
       '<div class="sum-main"><div><p class="kicker">整夜鼾声占比</p>' +
       '<p class="sum-big">' + pct.toFixed(1) + '<span>%</span></p>' +
       '<p class="sum-note">' + humanDur(st.snoreS) + ' · ' + st.snoreEpisodes + ' 段</p></div>' +
@@ -1361,7 +1429,30 @@
       '<div><span>咳嗽</span><b>' + st.coughEpisodes + '<small>次</small></b><em>短促声</em></div>' +
       '</div>' +
       '<div class="quality-row"><span><i class="dot ok"></i>' + floorNote(night.reg.noiseFloor) + '</span>' +
-      '<span>' + night.parts + ' 段 · 分析于 ' + night.reg.analyzedAt + '</span></div></section>';
+      '<span>' + night.parts + ' 段 · 分析于 ' + night.reg.analyzedAt + '</span></div>' +
+      ((st.corrected || st.gapCorrected)
+        ? '<p class="sum-corr">已按人工核验修正 ' + (st.corrected + st.gapCorrected) + ' 段 · 统计以修正后为准</p>'
+        : '') + '</section>';
+  }
+
+  function renderReport() {
+    const night = activeNight();
+    const st = night.stats;
+    if (store.reportTab === 'audit' && !night.audit.length) store.reportTab = 'snore';
+    if (store.reportTab === 'corrected' && !(st.corrected + st.gapCorrected)) store.reportTab = 'snore';
+    reportDirty = false;
+    const sc = $('#reportScroll');
+
+    let html = '';
+    html += '<header class="top-head"><div><p class="eyebrow">NIGHT REPORT</p><h1 class="v-title">夜间报告</h1></div>' +
+      '<button class="pill-btn" id="nightSwitchR" type="button" aria-label="切换夜晚">' +
+      '<span data-icon="calendar" data-icon-size="15"></span>' + night.reg.label +
+      '<span data-icon="chevron-down" data-icon-size="14"></span></button></header>';
+    html += '<p class="report-meta">' + night.reg.date + ' · ' + night.reg.plan + ' · ' +
+      night.reg.startClock + ' – ' + night.reg.endClock + ' · ' + humanDur(night.reg.duration) + '</p>';
+
+    /* summary */
+    html += summaryCardHTML(night);
 
     /* verify card mount point */
     html += '<div id="verifyZone"></div>';
@@ -1522,14 +1613,19 @@
 
   function refreshReportAudit(night) {
     setTabBadges();
+    if (LATEST && night && LATEST.id === night.id) renderTonightLast();
     if (!night || night.id !== store.nightId) return;
-    renderVerifyCard(night);
     const sc = $('#reportScroll');
-    if (sc && $('#eventZone')) {
-      const top = sc.scrollTop;
-      renderEventZone(night);
-      sc.scrollTop = top;
+    const top = sc ? sc.scrollTop : 0;
+    const card = sc && sc.querySelector('.summary-card');
+    if (card) {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = summaryCardHTML(night);
+      if (tmp.firstElementChild) card.replaceWith(tmp.firstElementChild);
     }
+    renderVerifyCard(night);
+    if (sc && $('#eventZone')) renderEventZone(night);
+    if (sc) sc.scrollTop = top;
   }
 
   function bindReport() {
@@ -1610,7 +1706,7 @@
       return '<div class="verdict ' + (ok ? 'ok' : 'bad') + '">' +
         '<span class="v-icon">' + icon(ok ? 'check' : 'x', 16) + '</span>' +
         '<span class="v-copy"><b>' + (ok ? '已标记：判对了' : '已标记：判错了') + '</b>' +
-        '<small>' + (ok ? '计为 1 条正确标签，用于校准分类器' : '实际标为：' + esc(REASONS[judged.label] || '未说明') + '，用于校准分类器') + '</small></span>' +
+        '<small>' + (ok ? '计为 1 条正确标签，统计不变' : '实际标为：' + esc(REASONS[judged.label] || '未说明') + '，已按修正更新统计') + '</small></span>' +
         (queueMode ? '' : '<button class="linkbtn" type="button" id="esUndo">撤销</button>') +
         '</div>';
     }
@@ -1803,6 +1899,7 @@
     if (!store.audit[night.id]) store.audit[night.id] = {};
     store.audit[night.id][es.key] = v === 'right' ? { v: 'right' } : { v: 'wrong', label: label };
     saveAudit();
+    recomputeStats(night);
     queueLabel({ night: night.id, key: es.key, verdict: v, label: v === 'wrong' ? label : '' });
     refreshReportAudit(night);
     const j = $('#esJudge');
@@ -1848,6 +1945,7 @@
     const night = nightById(es.nightId);
     if (store.audit[night.id]) delete store.audit[night.id][es.key];
     saveAudit();
+    recomputeStats(night);
     queueLabel({ night: night.id, key: es.key, remove: true });
     refreshReportAudit(night);
     const j = $('#esJudge');
@@ -2643,6 +2741,7 @@
       const n = activeNight();
       if (!n || !API_ONLINE) return;
       store.audit[n.id] = {};
+      recomputeStats(n);
       queueLabel({ night: n.id, reset: true });
       refreshReportAudit(n);
       toast('已清空 ' + n.reg.label + ' 的核验记录');

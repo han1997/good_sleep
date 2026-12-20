@@ -137,6 +137,21 @@ nights/session-YYYYMMDD-HHMMSS/
 
 示例报告（合成夜，仅看排版）：`analyze/sample-report/report.html`
 
+## 核验标签、统计修正与离线校准
+
+在 App 的报告页里听完片段可以「判对了 / 判错了 + 实际更像什么」（事件可选梦话、咳嗽、鼾声、呼吸声、环境声、听不清；间隙可选不是间隙、安静超过 45 秒、期间有声音、呼吸声、听不清）。
+标签写回该晚的 `labels.csv`，**重分析不会覆盖**。
+
+- **即时修正展示与统计**：判错的事件行用「实际：呼吸声」替代自动标签，并从原类别的段数与鼾声占比中扣除，同时出现在「已修正」标签页；候选间隙若标为“不是间隙 / 期间有声音 / 呼吸声”，不再计入间隙次数与最长时长。撤销后自动恢复。
+- **离线校准（先校准）**：把各晚 `summary.json` 和 `labels.csv` 汇总成混淆矩阵、逐类判对率、误判样本的阈值余量与单阈值反推建议（样本内提示，需留出夜晚验证）：
+  ```bash
+  cd analyze
+  ../.venv/Scripts/python -m sleepaudio calibrate ../nights --out calibration
+  ```
+  输出 `calibration/calibration.md`、`labeled_events.csv`、`labeled_gaps.csv`、`calibration.json`。
+  可评估标签不足 20 条时不做阈值建议；`呼吸声 / 听不清` 没有对应规则输出，只进入混淆矩阵和训练数据。
+- **训练（后训练）**：`labeled_events.csv` 含原始特征与人工实际类型，建议累计 ≥100 条事件标签后再训练数据驱动分类器，并按夜晚留出验证集。
+
 ## WebDAV 直传飞牛 NAS（已实测）
 
 录音时每 5 分钟封一段就 PUT 到 NAS，**校验远端字节数一致后**才删本地。
