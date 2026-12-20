@@ -10,6 +10,9 @@ Mounted on the same HTTP port as the report viewer (see watch.py):
     POST   /api/nights/<session>/labels   {key, verdict, label} | {key, remove:true}
     DELETE /api/nights/<session>/labels   clear all labels of that night
 
+Web recorder / job endpoints live in webapi.py (/api/record/*, /api/status,
+/api/analyze) and are routed there below.
+
 The App model mirrors what prototype/mobile/mobile.js renders, so the UI only
 needs to hydrate an array instead of translating fields on every render. All
 values come from the same summary.json the report and listen pages use.
@@ -34,10 +37,11 @@ from urllib.parse import parse_qs, quote
 
 from .config import Config
 from .events import merge_episodes
-from . import view
+from . import view, webapi
 
 APP_DIR = Path(__file__).resolve().parent / "appui"
 MAX_NIGHTS = 12
+MAX_LIMIT = 200
 AUDIT_KINDS = ("snore", "talk", "cough")
 GAP_LABELS = ("notgap", "long", "other", "breath", "unclear")
 EVENT_LABELS = ("talk", "cough", "snore", "breath", "env", "unclear")
@@ -526,6 +530,8 @@ def handle_get(handler, parsed, root: Path) -> bool:
         return _serve_static(handler, path)
     if not path.startswith("/api/"):
         return False
+    if path in ("/api/status", "/api/info"):
+        return webapi.handle_get(handler, parsed, root)
 
     parts = [p for p in path.split("/") if p]
     try:
@@ -539,7 +545,7 @@ def handle_get(handler, parsed, root: Path) -> bool:
         if path == "/api/nights":
             limit_raw = parse_qs(parsed.query).get("limit", [str(MAX_NIGHTS)])[0]
             try:
-                limit = max(1, min(MAX_NIGHTS, int(limit_raw)))
+                limit = max(1, min(MAX_LIMIT, int(limit_raw)))
             except ValueError:
                 limit = MAX_NIGHTS
             nights = build_nights(root, limit)
@@ -580,6 +586,8 @@ def handle_post(handler, parsed, root: Path) -> bool:
     path = parsed.path
     if not path.startswith("/api/"):
         return False
+    if path.startswith("/api/record/") or path == "/api/analyze":
+        return webapi.handle_post(handler, parsed, root)
     parts = [p for p in path.split("/") if p]
     if not (len(parts) == 4 and parts[:2] == ["api", "nights"] and parts[3] == "labels"):
         _json(handler, 404, {"ok": False, "error": "unknown api"})

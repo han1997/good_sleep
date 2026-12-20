@@ -139,8 +139,12 @@ def build_result(state: State, cfg: Config, label: str,
     if meta.get("error"):
         warnings.append(f"录音端报告错误：{meta['error']}")
     if meta.get("audio_source") and meta["audio_source"] != "UNPROCESSED":
-        warnings.append(
-            f"音频源是 {meta['audio_source']}，可能带 AGC/降噪，绝对音量不可比")
+        if meta["audio_source"] == "browser-webaudio":
+            warnings.append(
+                "本晚由浏览器网页录音：浏览器或系统可能做了 AGC/降噪，绝对音量与手机 App 不可直接比较")
+        else:
+            warnings.append(
+                f"音频源是 {meta['audio_source']}，可能带 AGC/降噪，绝对音量不可比")
     if meta and meta.get("partial", True):
         warnings.append("录音仍在进行，报告会随新分段更新")
 
