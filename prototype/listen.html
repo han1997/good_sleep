@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>整夜回放 · 12.16 → 12.17 · good_sleep</title>
+<meta name="description" content="按 5 分钟分段回放整晚录音，可跳到事件、调整回放增益。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d0c0a'/%3E%3Cellipse cx='16' cy='19' rx='10' ry='4.5' fill='none' stroke='%23d8a253' stroke-width='1.6'/%3E%3Cpath d='M7 19c3 0 3-4 6-4s3 4 6 4 3-4 6-4' fill='none' stroke='%23d8a253' stroke-width='1.6'/%3E%3C/svg%3E">
+<script>try{var t=localStorage.getItem('gs-proto-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="proto.css">
+</head>
+<body data-page="listen">
+<a class="skip" href="#deck">跳到播放控制</a>
+
+<header class="mini-top">
+  <div class="left">
+    <a class="wordmark" href="index.html"><i></i>good_sleep</a>
+    <span class="crumb">第 3 夜 · 整夜回放</span>
+  </div>
+  <div class="left">
+    <a class="btn btn--quiet" href="report.html">看报告</a>
+    <button class="iconbtn" data-theme-toggle aria-label="切换明暗主题" title="切换明暗主题">
+      <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4">
+        <circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 0 0 0 14z" fill="currentColor" stroke="none"/>
+      </svg>
+    </button>
+  </div>
+</header>
+
+<main class="listen-main">
+  <div class="listen-head">
+    <p class="kicker">12.16 → 12.17 · 23:12 – 07:04</p>
+    <h1>整夜回放</h1>
+    <p class="sub">录音按 5 分钟分段，点任意位置跳转；事件标记来自当晚报告。增益只影响听感，不是原始电平。</p>
+  </div>
+
+  <section class="deck" id="deck">
+    <div class="deck-time"><span id="curTime">23:12:00</span><span class="tot" id="endTime">/ 07:04</span></div>
+    <div class="deck-sub">
+      <span id="partLabel">第 1 段 / 共 95 段</span>
+      <i class="sep"></i>
+      <span id="elapsed">已播 0:00 / 7:52:10</span>
+      <i class="sep"></i>
+      <span id="stateLabel">已暂停</span>
+      <i class="sep"></i>
+      <span>增益 <b id="gainLabel" class="mono" style="color:var(--fg-2);font-weight:500">+24 dB</b></span>
+    </div>
+
+    <div class="track-wrap">
+      <div class="track" id="track" role="slider" tabindex="0" aria-label="整夜播放位置" aria-valuemin="0" aria-valuemax="28320" aria-valuenow="0"></div>
+      <div class="track-legend">
+        <span>23:12</span>
+        <span>鼾声密度 · 间隙 · 梦话 · 咳嗽</span>
+        <span>07:04</span>
+      </div>
+    </div>
+
+    <div class="deck-controls">
+      <div class="transport">
+        <button class="btn" id="prevEvent" type="button" aria-label="跳到上一事件">
+          <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 3L5 8l5 5"/></svg>
+          上一事件
+        </button>
+        <button class="play-big" id="playBtn" type="button">
+          <span class="pb-icon" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 16 16"><path d="M5 3.2v9.6L13 8z" fill="currentColor"/></svg></span>
+          <span id="playLabel">播放</span>
+        </button>
+        <button class="btn" id="nextEvent" type="button" aria-label="跳到下一事件">
+          下一事件
+          <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 3l5 5-5 5"/></svg>
+        </button>
+      </div>
+
+      <div class="gain">
+        <span class="kicker">Gain</span>
+        <div class="segmented" id="gainGroup" role="group" aria-label="回放增益">
+          <button data-gain="0" aria-pressed="false">0</button>
+          <button data-gain="12" aria-pressed="false">+12</button>
+          <button data-gain="18" aria-pressed="false">+18</button>
+          <button data-gain="24" aria-pressed="true">+24</button>
+          <button data-gain="30" aria-pressed="false">+30</button>
+        </div>
+      </div>
+
+      <label class="auto">
+        <input type="checkbox" class="switch" id="autoNext" checked>
+        自动接下一段
+      </label>
+    </div>
+  </section>
+
+  <div class="listen-grid">
+    <section>
+      <h2>附近事件</h2>
+      <ul class="near-list" id="nearList"></ul>
+      <p class="gain-note">事件标记以整晚为轴；跳到事件时前留 2 秒上下文。片段在报告页可直接试听，这里播放的是连续录音流。</p>
+    </section>
+
+    <aside>
+      <h2>按时间跳转</h2>
+      <div class="hour-grid" id="hourGrid" aria-label="按小时跳转"></div>
+      <div class="part-grid" id="partGrid" aria-label="当前小时的 5 分钟分段"></div>
+      <p class="gain-note">先选小时，再点 5 分钟分段；播放时高亮自动跟随。原型播放为时间轴模拟；正式页由 NAS 服务端按 Range 实时推流，增益在服务端做 16-bit 限幅。</p>
+    </aside>
+  </div>
+
+  <footer class="listen-foot">
+    <span>good_sleep · 本地分析 · 无云端上传</span>
+    <a href="report.html" style="color:var(--muted);text-decoration:none;border-bottom:1px solid var(--line-2)">返回报告</a>
+  </footer>
+</main>
+
+<script src="proto.js"></script>
+<script>
+(function () {
+  const P = window.Proto;
+  const N = P.NIGHT;
+  const night = P.night;
+  const D = N.duration;
+
+  const track = document.getElementById('track');
+  const curTime = document.getElementById('curTime');
+  const elapsed = document.getElementById('elapsed');
+  const partLabel = document.getElementById('partLabel');
+  const stateLabel = document.getElementById('stateLabel');
+  const playBtn = document.getElementById('playBtn');
+  const playLabel = document.getElementById('playLabel');
+  const gainLabel = document.getElementById('gainLabel');
+  const nearList = document.getElementById('nearList');
+  const partGrid = document.getElementById('partGrid');
+  const hourGrid = document.getElementById('hourGrid');
+
+  const PLAY_ICON = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6L13 8z" fill="currentColor"/></svg>';
+  const PAUSE_ICON = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="3" width="3" height="10" rx="1" fill="currentColor"/><rect x="9" y="3" width="3" height="10" rx="1" fill="currentColor"/></svg>';
+
+  const parts = [];
+  for (let s = 0; s < D; s += 300) parts.push({ start: s, end: Math.min(D, s + 300) });
+
+  // Group the 5-minute parts by wall-clock hour, so 95 buttons collapse into 8 + 12.
+  const hours = [];
+  parts.forEach(function (p, i) {
+    const h = P.wall(p.start, false).slice(0, 2);
+    const last = hours[hours.length - 1];
+    if (!last || last.h !== h) hours.push({ h: h, parts: [i] });
+    else last.parts.push(i);
+  });
+
+  const combined = night.events.concat(night.gaps).sort(function (a, b) { return a.start - b.start; });
+
+  let offset = 0;
+  let playing = false;
+  let gain = 24;
+  let autoNext = true;
+  let nearStamp = -1;
+  let timer = null;
+
+  const params = new URLSearchParams(location.search);
+  if (params.has('t')) {
+    const t = parseFloat(params.get('t'));
+    if (isFinite(t)) offset = Math.max(0, Math.min(D, t));
+  }
+
+  /* ---------- track ---------- */
+  let scale = 1;
+  let playhead;
+
+  function drawTrack() {
+    const w = Math.max(260, track.clientWidth);
+    const H = 96;
+    const BASE = 46;      // density baseline
+    const AXIS = 52;      // timeline axis under the density
+    const TALK = 58;
+    const COUGH = 68;
+    const LABELS = 92;
+    scale = w;
+    const bins = night.density;
+    const bw = w / bins.length;
+
+    let out = '<svg viewBox="0 0 ' + w + ' ' + H + '" width="' + w + '" height="' + H + '" aria-hidden="true">';
+    out += '<line x1="0" y1="' + AXIS + '" x2="' + w + '" y2="' + AXIS + '" stroke="var(--line)" stroke-width="1"/>';
+
+    // 5-minute part boundaries, hairline, in the density band only.
+    parts.forEach(function (p, i) {
+      if (i === 0) return;
+      const x = p.start / D * w;
+      out += '<line x1="' + x.toFixed(1) + '" y1="' + (AXIS - 6) + '" x2="' + x.toFixed(1) + '" y2="' + AXIS +
+        '" stroke="var(--line-2)" stroke-width="1" opacity=".22"/>';
+    });
+
+    // snore density
+    for (let i = 0; i < bins.length; i++) {
+      const sec = bins[i];
+      if (sec <= 0) continue;
+      const h = Math.max(1.2, (BASE - 2) * Math.min(1, sec / 55));
+      out += '<rect x="' + (w * i / bins.length).toFixed(2) + '" y="' + (BASE - h).toFixed(1) + '" width="' +
+        Math.max(1, bw + 0.4).toFixed(2) + '" height="' + h.toFixed(1) + '" fill="var(--snore)" opacity="' +
+        (0.3 + 0.7 * Math.min(1, sec / 42)).toFixed(2) + '"/>';
+    }
+
+    // gaps
+    night.gaps.forEach(function (g) {
+      const x0 = g.start / D * w, x1 = (g.start + g.dur) / D * w;
+      out += '<rect x="' + x0.toFixed(1) + '" y="0" width="' + Math.max(1.5, x1 - x0).toFixed(1) + '" height="' + AXIS + '" fill="var(--gap)" opacity=".13"/>';
+      out += '<line x1="' + x0.toFixed(1) + '" y1="0" x2="' + x0.toFixed(1) + '" y2="' + AXIS + '" stroke="var(--gap)" stroke-width="1" opacity=".5"/>';
+    });
+
+    // talk + cough lanes, below the axis so they never sit on the hour labels
+    out += '<line x1="0" y1="' + (TALK + 5) + '" x2="' + w + '" y2="' + (TALK + 5) + '" stroke="var(--line-2)" stroke-width="1" opacity=".3"/>';
+    out += '<line x1="0" y1="' + (COUGH + 5) + '" x2="' + w + '" y2="' + (COUGH + 5) + '" stroke="var(--line-2)" stroke-width="1" opacity=".3"/>';
+    night.events.forEach(function (e) {
+      if (e.kind !== 'talk' && e.kind !== 'cough') return;
+      const x = e.start / D * w;
+      const y = e.kind === 'talk' ? TALK : COUGH;
+      const color = e.kind === 'talk' ? 'var(--talk)' : 'var(--cough)';
+      out += '<rect x="' + x.toFixed(1) + '" y="' + y + '" width="' + Math.max(1.6, e.dur / D * w).toFixed(1) +
+        '" height="5" fill="' + color + '" opacity=".9"/>';
+    });
+
+    // hour ticks + labels; every 2 h on narrow screens so they cannot collide
+    const step = w < 460 ? 7200 : 3600;
+    const firstAbs = Math.ceil(N.startSec / step) * step;
+    for (let abs = firstAbs; abs < N.startSec + D; abs += step) {
+      const x = (abs - N.startSec) / D * w;
+      out += '<line x1="' + x.toFixed(1) + '" y1="0" x2="' + x.toFixed(1) + '" y2="' + AXIS + '" stroke="var(--line-2)" stroke-width="1" opacity=".55"/>';
+      out += '<text x="' + x.toFixed(1) + '" y="' + LABELS + '" text-anchor="middle" font-family="var(--font-mono)" font-size="9" fill="var(--faint)">' +
+        P.wall(abs - N.startSec, false) + '</text>';
+    }
+
+    out += '<g id="playhead"><line y1="0" y2="' + AXIS + '" stroke="var(--accent)" stroke-width="1.5" opacity=".9"/><circle cy="0" r="3" fill="var(--accent)"/></g>';
+    out += '</svg>';
+    track.innerHTML = out;
+    playhead = track.querySelector('#playhead');
+    track.setAttribute('aria-valuenow', Math.round(offset));
+    paintPlayhead();
+  }
+
+  function paintPlayhead() {
+    if (!playhead) return;
+    const x = (offset / D * scale).toFixed(1);
+    const line = playhead.querySelector('line');
+    const dot = playhead.querySelector('circle');
+    line.setAttribute('x1', x);
+    line.setAttribute('x2', x);
+    dot.setAttribute('cx', x);
+  }
+
+  let rt = null;
+  window.addEventListener('resize', function () {
+    clearTimeout(rt);
+    rt = setTimeout(drawTrack, 120);
+  });
+
+  /* ---------- clock / parts ---------- */
+  function partIndex() {
+    return Math.max(0, Math.min(parts.length - 1, Math.floor(offset / 300)));
+  }
+
+  function paint(updateNear) {
+    curTime.textContent = P.wall(offset);
+    elapsed.textContent = '已播 ' + P.span(offset) + ' / ' + P.span(D);
+    const p = partIndex();
+    partLabel.textContent = '第 ' + (p + 1) + ' 段 / 共 ' + parts.length + ' 段';
+    stateLabel.textContent = playing ? '播放中' : (offset >= D ? '已结束' : '已暂停');
+    playLabel.textContent = playing ? '暂停' : '播放';
+    playBtn.querySelector('.pb-icon').innerHTML = playing ? PAUSE_ICON : PLAY_ICON;
+    playBtn.setAttribute('aria-label', playing ? '暂停' : '播放');
+    track.setAttribute('aria-valuenow', Math.round(offset));
+    paintPlayhead();
+
+    const hi = hourIndexAt(offset);
+    if (hi !== activeHour) renderParts(hi);
+    else partGrid.querySelectorAll('button').forEach(function (btn) {
+      const s = parseFloat(btn.dataset.start);
+      btn.classList.toggle('on', offset >= s && offset < s + 300);
+    });
+
+    const stamp = Math.floor(offset / 5);
+    if (updateNear || stamp !== nearStamp) {
+      nearStamp = stamp;
+      renderNear();
+    }
+  }
+
+  function setPlaying(next) {
+    if (next && offset >= D) offset = 0;
+    playing = next;
+    if (playing) {
+      if (timer) clearInterval(timer);
+      timer = setInterval(tick, 250);
+      tick(true);
+    } else if (timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+    paint(true);
+  }
+
+  function tick(first) {
+    if (!playing) return;
+    if (!first) offset = Math.min(D, offset + 0.25);
+    if (offset >= D) {
+      offset = D;
+      setPlaying(false);
+      return;
+    }
+    if (!autoNext) {
+      const p = parts[partIndex()];
+      // Stop at the next part boundary when auto-advance is off.
+      if (offset >= p.end - 0.05) {
+        offset = p.end;
+        setPlaying(false);
+        return;
+      }
+    }
+    paint(false);
+  }
+
+  /* ---------- nearby events ---------- */
+  function renderNear() {
+    const upcoming = combined.filter(function (e) { return e.start + (e.dur || 0) >= offset; }).slice(0, 7);
+    if (!upcoming.length) {
+      nearList.innerHTML = '<li style="display:block;color:var(--muted);font-size:12.5px">这一晚没有更多标记事件。</li>';
+      return;
+    }
+    nearList.innerHTML = upcoming.map(function (e, i) {
+      const label = e.kind === 'gap' ? '疑似间隙' : P.KIND_LABEL[e.kind];
+      const dur = e.kind === 'gap' ? e.dur.toFixed(1) + 's 安静' : e.dur.toFixed(1) + 's';
+      return '<li>' +
+        '<span class="t">' + P.wall(e.start, false) + '</span>' +
+        '<span class="what"><span class="tag ' + e.kind + '"><i></i>' + label + '</span> <small>' + dur + '</small></span>' +
+        '<button type="button" data-i="' + i + '">跳转</button>' +
+        '</li>';
+    }).join('');
+
+    nearList.querySelectorAll('button[data-i]').forEach(function (btn) {
+      const e = upcoming[parseInt(btn.dataset.i, 10)];
+      btn.addEventListener('click', function () {
+        offset = Math.max(0, e.start - 2);
+        setPlaying(true);
+      });
+    });
+  }
+
+  function jumpEvent(dir) {
+    const list = combined;
+    let best = null;
+    if (dir > 0) {
+      best = list.find(function (e) { return e.start > offset + 0.6; }) ||
+        list.find(function (e) { return e.start > 0; });
+    } else {
+      for (let i = list.length - 1; i >= 0; i--) {
+        if (list[i].start < offset - 1.2) { best = list[i]; break; }
+      }
+      if (!best) best = list[list.length - 1];
+    }
+    if (!best) return;
+    offset = Math.max(0, best.start - 2);
+    setPlaying(true);
+  }
+
+  /* ---------- parts ---------- */
+  let activeHour = -1;
+
+  hours.forEach(function (hour, hi) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = hour.h;
+    btn.title = hour.h + ' 点起共 ' + hour.parts.length + ' 段';
+    btn.setAttribute('aria-label', '跳到 ' + hour.h + ' 点');
+    btn.addEventListener('click', function () {
+      offset = parts[hour.parts[0]].start;
+      paint(true);
+    });
+    hourGrid.appendChild(btn);
+  });
+
+  function hourIndexAt(off) {
+    const h = P.wall(off, false).slice(0, 2);
+    for (let i = 0; i < hours.length; i++) if (hours[i].h === h) return i;
+    return hours.length - 1;
+  }
+
+  function renderParts(hi) {
+    activeHour = hi;
+    hourGrid.querySelectorAll('button').forEach(function (b, i) {
+      b.classList.toggle('on', i === hi);
+    });
+    partGrid.innerHTML = '';
+    hours[hi].parts.forEach(function (pi) {
+      const p = parts[pi];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = P.wall(p.start, false);
+      btn.dataset.start = p.start;
+      btn.title = '第 ' + (pi + 1) + ' 段 · ' + P.wall(p.start, false) + ' 起';
+      btn.setAttribute('aria-label', '跳到第 ' + (pi + 1) + ' 段，' + P.wall(p.start, false));
+      if (offset >= p.start && offset < p.end) btn.classList.add('on');
+      btn.addEventListener('click', function () {
+        offset = p.start;
+        paint(true);
+      });
+      partGrid.appendChild(btn);
+    });
+  }
+
+  /* ---------- controls ---------- */
+  playBtn.addEventListener('click', function () { setPlaying(!playing); });
+
+  document.getElementById('prevEvent').addEventListener('click', function () { jumpEvent(-1); });
+  document.getElementById('nextEvent').addEventListener('click', function () { jumpEvent(1); });
+
+  document.getElementById('gainGroup').querySelectorAll('button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      gain = parseInt(btn.dataset.gain, 10);
+      document.getElementById('gainGroup').querySelectorAll('button').forEach(function (b) {
+        b.setAttribute('aria-pressed', String(b === btn));
+      });
+      gainLabel.textContent = gain ? '+' + gain + ' dB' : '0 dB';
+    });
+  });
+
+  document.getElementById('autoNext').addEventListener('change', function (e) {
+    autoNext = e.target.checked;
+  });
+
+  function seekFromPointer(evt) {
+    const r = track.getBoundingClientRect();
+    const p = Math.max(0, Math.min(1, (evt.clientX - r.left) / r.width));
+    offset = p * D;
+    paint(true);
+  }
+  track.addEventListener('click', seekFromPointer);
+  track.addEventListener('keydown', function (e) {
+    const step = e.shiftKey ? 300 : 30;
+    if (e.key === 'ArrowRight') { e.preventDefault(); offset = Math.min(D, offset + step); paint(true); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); offset = Math.max(0, offset - step); paint(true); }
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); setPlaying(!playing); }
+  });
+
+  drawTrack();
+  paint(true);
+})();
+</script>
+</body>
+</html>

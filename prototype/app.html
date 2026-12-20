@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>睡眠录音 · UI 原型 · good_sleep</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d0c0a'/%3E%3Cellipse cx='16' cy='19' rx='10' ry='4.5' fill='none' stroke='%23d8a253' stroke-width='1.6'/%3E%3Cpath d='M7 19c3 0 3-4 6-4s3 4 6 4 3-4 6-4' fill='none' stroke='%23d8a253' stroke-width='1.6'/%3E%3C/svg%3E">
+<script>try{var t=localStorage.getItem('gs-proto-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="proto.css">
+</head>
+<body class="app-page" data-page="app">
+
+<div class="proto-bar">
+  <span class="kicker">UI prototype · 状态</span>
+  <div class="segmented" id="stateSwitch" role="group" aria-label="切换原型状态">
+    <button data-state="idle" aria-pressed="true">待机</button>
+    <button data-state="rec" aria-pressed="false">录音中</button>
+    <button data-state="saved" aria-pressed="false">已保存</button>
+  </div>
+  <a href="index.html">原型索引</a>
+  <button class="iconbtn" data-theme-toggle aria-label="切换明暗主题" title="切换明暗主题">
+    <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4">
+      <circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 0 0 0 14z" fill="currentColor" stroke="none"/>
+    </svg>
+  </button>
+</div>
+
+<div class="phone-stage">
+  <div class="phone" id="phone" data-state="idle">
+    <div class="phone-status" aria-hidden="true">
+      <span id="statusClock">23:12</span>
+      <span class="status-icons">
+        <svg width="14" height="10" viewBox="0 0 14 10" fill="currentColor"><rect x="0" y="6" width="2" height="4" rx=".5"/><rect x="4" y="4" width="2" height="6" rx=".5"/><rect x="8" y="2" width="2" height="8" rx=".5"/><rect x="12" y="0" width="2" height="10" rx=".5" opacity=".35"/></svg>
+        <svg width="14" height="10" viewBox="0 0 14 10" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M1 3.5a8 8 0 0 1 12 0M3.4 5.6a5 5 0 0 1 7.2 0M6 7.7a2 2 0 0 1 2 0"/></svg>
+        <svg width="18" height="9" viewBox="0 0 18 9" fill="none" stroke="currentColor"><rect x=".7" y=".7" width="14" height="7.6" rx="1.6"/><rect x="2" y="2" width="10" height="5" rx=".8" fill="currentColor" stroke="none"/><path d="M16 3v3" stroke-width="1.4"/></svg>
+      </span>
+    </div>
+
+    <div class="app-scroll">
+      <header class="app-head">
+        <div>
+          <span class="wordmark"><i></i>good_sleep</span>
+          <h1>睡眠录音</h1>
+        </div>
+        <a class="iconbtn" href="#nas" aria-label="上传设置" title="上传设置">
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+            <path d="M3 6.4h8.4M15 6.4h2M3 13.6h2M8.6 13.6h8.4"/>
+            <circle cx="13.3" cy="6.4" r="1.8"/>
+            <circle cx="6.3" cy="13.6" r="1.8"/>
+          </svg>
+        </a>
+      </header>
+      <p class="app-date" id="appDate">12月17日 周四 · 第 4 夜</p>
+
+      <section class="tonight" aria-labelledby="tonightLabel">
+        <div class="tonight-state">
+          <i class="rec-dot" aria-hidden="true"></i>
+          <span id="tonightLabel">待机</span>
+        </div>
+        <div class="timer" id="timer">00:00:00</div>
+        <p class="amend" id="amend">点“开始录音”：先测 2 秒电平，10 秒后开录，然后锁屏。</p>
+        <div class="level" id="level" hidden aria-hidden="true"></div>
+        <button class="btn btn--primary btn--lg" id="primaryBtn" type="button">开始录音</button>
+        <div class="under-btn">
+          <span id="underLeft">屏幕朝上，底部麦克风朝向你</span>
+          <a href="#nas" id="underLink">上传已开启</a>
+        </div>
+      </section>
+
+      <section class="app-section checks" aria-labelledby="checksLabel">
+        <div class="app-section-head">
+          <h2 id="checksLabel">开录检查</h2>
+          <span id="checkCount">0 / 3</span>
+        </div>
+        <label class="check">
+          <input type="checkbox" data-check>
+          <span>手机放在硬质床头柜，离头一臂<small>别压枕头或被子，位置三晚保持一致</small></span>
+        </label>
+        <label class="check">
+          <input type="checkbox" data-check>
+          <span>屏幕朝上，麦克风朝你<small>屏幕朝下会堵住麦克风，整夜电平低 20 dB</small></span>
+        </label>
+        <label class="check">
+          <input type="checkbox" data-check>
+          <span>插电 · 飞行模式 · 勿扰 · 关省电<small>来电和系统清理会截断录音</small></span>
+        </label>
+      </section>
+
+      <section class="app-section" id="nas" aria-labelledby="nasLabel">
+        <div class="app-section-head">
+          <h2 id="nasLabel">NAS 上传</h2>
+          <span>边录边传 · 可选</span>
+        </div>
+        <div class="nas-status">
+          <i class="dot ok" aria-hidden="true"></i>
+          <span id="nasLine">已连接 · 边录边传</span>
+          <small id="nasSegs">上一晚 95 / 95 段</small>
+        </div>
+        <details class="disclosure">
+          <summary>
+            地址与开关
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+          </summary>
+          <div class="disclosure-body">
+            <div class="field">
+              <label for="nasUrl">WebDAV 地址</label>
+              <input id="nasUrl" value="http://192.168.10.4:5005/webdav/sleep" readonly>
+            </div>
+            <div class="field">
+              <label for="nasUser">用户</label>
+              <input id="nasUser" value="hhy" readonly>
+            </div>
+            <div class="switch-row">
+              <span>录音时自动上传<small>每 5 分钟封一段后上传</small></span>
+              <input type="checkbox" class="switch" checked aria-label="录音时自动上传">
+            </div>
+            <div class="switch-row">
+              <span>上传成功后删本地<small>远端字节数一致才删除</small></span>
+              <input type="checkbox" class="switch" checked aria-label="上传成功后删本地">
+            </div>
+            <div class="disclosure-actions">
+              <button class="btn" id="testNas" type="button">测试连接</button>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <section class="app-section" aria-labelledby="lastLabel">
+        <div class="app-section-head">
+          <h2 id="lastLabel">上一晚</h2>
+          <span id="lastDate">12月16日 → 17日</span>
+        </div>
+        <div class="last-night">
+          <svg class="spark" id="spark" viewBox="0 0 300 34" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <div class="figs">
+            <span>鼾声 <b id="figSnore">19.4%</b></span>
+            <span>间隙 <b id="figGap">9 次</b></span>
+            <span>梦话 <b id="figTalk">7 段</b></span>
+            <span>底噪 <b id="figFloor">−64.8</b></span>
+          </div>
+          <div class="row">
+            <span class="date" id="figSpan">23:12 – 07:04 · 7 小时 52 分</span>
+            <a class="btn" href="report.html">看报告
+              <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <p class="app-foot">只记录声音。呼吸暂停相关结论仅作个人观察，不是诊断。若出现憋醒、白天嗜睡，请做 HSAT / PSG。</p>
+    </div>
+
+    <div class="app-toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+</div>
+
+<script src="proto.js"></script>
+<script>
+(function () {
+  const P = window.Proto;
+  const N = P.NIGHT;
+  const night = P.night;
+
+  const phone = document.getElementById('phone');
+  const timerEl = document.getElementById('timer');
+  const amend = document.getElementById('amend');
+  const stateLabel = document.getElementById('tonightLabel');
+  const primary = document.getElementById('primaryBtn');
+  const level = document.getElementById('level');
+  const underLeft = document.getElementById('underLeft');
+  const underLink = document.getElementById('underLink');
+  const lastDate = document.getElementById('lastDate');
+  const toast = document.getElementById('toast');
+  const stats = night.stats;
+
+  function paintLastNight() {
+    document.getElementById('figSnore').textContent = stats.snorePct.toFixed(1) + '%';
+    document.getElementById('figGap').textContent = stats.gaps + ' 次';
+    document.getElementById('figTalk').textContent = stats.talkEpisodes + ' 段';
+    document.getElementById('figFloor').textContent = '−' + Math.abs(N.noiseFloor).toFixed(1);
+    document.getElementById('figSpan').textContent =
+      N.startClock + ' – ' + N.endClock + ' · ' + P.humanDuration(N.duration);
+  }
+
+  let state = 'idle';
+  let analyzed = false;
+  let recStart = 0;
+  let recTimer = null;
+  let levelTimer = null;
+  let toastTimer = null;
+  let elapsed = 0;
+
+  /* level meter */
+  const BARS = 32;
+  for (let i = 0; i < BARS; i++) {
+    const b = document.createElement('i');
+    b.style.height = '2px';
+    level.appendChild(b);
+  }
+
+  function animateLevel() {
+    const bars = level.querySelectorAll('i');
+    bars.forEach(function (b, i) {
+      const base = 0.15 + 0.1 * Math.sin(i * 0.7);
+      const wob = 0.45 + 0.4 * Math.sin(Date.now() / 260 + i * 0.55) * Math.sin(Date.now() / 900 + i * 0.17);
+      const h = Math.max(2, Math.min(38, 38 * (base + Math.abs(wob))));
+      b.style.height = h.toFixed(1) + 'px';
+      b.style.opacity = (0.35 + 0.6 * (h / 38)).toFixed(2);
+    });
+  }
+
+  function fmtElapsed(ms) {
+    const t = Math.floor(ms / 1000);
+    return P.pad(Math.floor(t / 3600)) + ':' + P.pad(Math.floor(t % 3600 / 60)) + ':' + P.pad(t % 60);
+  }
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.classList.remove('on'); }, 2400);
+  }
+
+  function clearTimers() {
+    clearInterval(recTimer);
+    clearInterval(levelTimer);
+    recTimer = null;
+    levelTimer = null;
+  }
+
+  function setState(next) {
+    state = next;
+    phone.dataset.state = next;
+    clearTimers();
+
+    document.querySelectorAll('#stateSwitch button').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.state === next));
+    });
+
+    if (next === 'idle') {
+      analyzed = false;
+      elapsed = 0;
+      timerEl.textContent = '00:00:00';
+      stateLabel.textContent = '待机';
+      amend.textContent = '点“开始录音”：先测 2 秒电平，10 秒后开录，然后锁屏。';
+      primary.textContent = '开始录音';
+      primary.disabled = false;
+      level.hidden = true;
+      underLeft.textContent = '屏幕朝上，底部麦克风朝向你';
+      underLink.textContent = '上传已开启';
+      document.getElementById('appDate').textContent = '12月17日 周四 · 第 4 夜';
+      document.getElementById('statusClock').textContent = '23:12';
+      lastDate.textContent = '12月16日 → 17日';
+      document.getElementById('nasLine').textContent = '已连接 · 边录边传';
+      document.getElementById('nasSegs').textContent = '上一晚 95 / 95 段';
+    }
+
+    if (next === 'rec') {
+      analyzed = false;
+      elapsed = 0;
+      recStart = Date.now();
+      stateLabel.textContent = '录音中 · 测电平';
+      amend.textContent = '正在测 2 秒电平；10 秒后正式开录。放好手机再点，之后别搬动。';
+      primary.textContent = '停止并保存';
+      primary.disabled = false;
+      level.hidden = false;
+      underLeft.textContent = '锁屏后继续录音';
+      underLink.textContent = '边录边传';
+      document.getElementById('appDate').textContent = '12月17日 周四 · 第 4 夜';
+      document.getElementById('statusClock').textContent = '23:12';
+      lastDate.textContent = '12月16日 → 17日';
+      document.getElementById('nasLine').textContent = '边录边传 · 每 5 分钟封一段';
+      document.getElementById('nasSegs').textContent = '等待第 1 段';
+
+      levelTimer = setInterval(animateLevel, 180);
+      animateLevel();
+      timerEl.textContent = '00:00:00';
+      recTimer = setInterval(function () {
+        const ms = Date.now() - recStart;
+        timerEl.textContent = fmtElapsed(ms);
+        if (ms > 10000) {
+          stateLabel.textContent = '录音中 · 第 1 段';
+          amend.textContent = '放进床头柜就别再动它。停止时先点“停止并保存”，不要清后台。';
+        }
+      }, 500);
+    }
+
+    if (next === 'saved') {
+      clearTimers();
+      analyzed = false;
+      timerEl.textContent = '07:52:00';
+      stateLabel.textContent = '已保存 · 07:04 停止';
+      amend.textContent = '文件已保存：95 段 · 7 小时 52 分。分析后可看事件。';
+      primary.textContent = '分析这一晚';
+      primary.disabled = false;
+      level.hidden = true;
+      underLeft.textContent = '95 段全部上传成功';
+      underLink.textContent = '已删除本地';
+      document.getElementById('appDate').textContent = '12月18日 周五 · 第 4 夜';
+      document.getElementById('statusClock').textContent = '07:04';
+      lastDate.textContent = '12月17日 → 18日';
+      document.getElementById('nasLine').textContent = '上传完成 · 07:06';
+      document.getElementById('nasSegs').textContent = '95 / 95 段';
+    }
+  }
+
+  primary.addEventListener('click', function () {
+    if (state === 'idle') {
+      setState('rec');
+      return;
+    }
+    if (state === 'rec') {
+      setState('saved');
+      return;
+    }
+    if (analyzed) {
+      location.href = 'report.html';
+      return;
+    }
+    primary.disabled = true;
+    primary.textContent = '分析中…';
+    amend.textContent = '读取 95 个分段，计算整夜时间线…';
+    setTimeout(function () {
+      if (state !== 'saved') return;
+      analyzed = true;
+      primary.disabled = false;
+      primary.textContent = '看报告';
+      amend.textContent = '分析完成：' + night.stats.snoreEpisodes + ' 段鼾声 · ' +
+        night.stats.gaps + ' 次疑似间隙 · 底噪 −' + Math.abs(N.noiseFloor).toFixed(1) + ' dBFS。';
+      showToast('报告已生成');
+    }, 1200);
+  });
+
+  document.querySelectorAll('#stateSwitch button').forEach(function (btn) {
+    btn.addEventListener('click', function () { setState(btn.dataset.state); });
+  });
+
+  document.querySelectorAll('[data-check]').forEach(function (input) {
+    input.addEventListener('change', function () {
+      const done = document.querySelectorAll('[data-check]:checked').length;
+      document.getElementById('checkCount').textContent = done + ' / 3';
+      input.closest('.check').classList.toggle('ok', input.checked);
+    });
+  });
+
+  document.getElementById('testNas').addEventListener('click', function () {
+    const btn = this;
+    btn.disabled = true;
+    btn.textContent = '测试中…';
+    setTimeout(function () {
+      btn.disabled = false;
+      btn.textContent = '测试连接';
+      showToast('连接正常 · 上传目录可写');
+    }, 700);
+  });
+
+  /* last-night sparkline from the same density data */
+  (function spark() {
+    const svg = document.getElementById('spark');
+    const bins = night.density;
+    const step = Math.ceil(bins.length / 150);
+    const values = [];
+    for (let i = 0; i < bins.length; i += step) {
+      values.push(Math.min(60, bins[i] + (bins[i + 1] || 0)) / 60);
+    }
+    const w = 300, h = 34;
+    const pts = values.map(function (v, i) {
+      return (i / (values.length - 1) * w).toFixed(1) + ',' + (h - 2 - v * (h - 6)).toFixed(1);
+    });
+    svg.innerHTML =
+      '<path d="M' + pts.join('L') + 'L' + w + ',' + h + 'L0,' + h + 'Z" fill="var(--snore)" opacity=".14"/>' +
+      '<path d="M' + pts.join('L') + '" fill="none" stroke="var(--snore)" stroke-width="1" opacity=".8"/>';
+  })();
+
+  paintLastNight();
+  setState('idle');
+})();
+</script>
+</body>
+</html>

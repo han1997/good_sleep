@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>夜间记录 · sleepaudio · good_sleep</title>
+<meta name="description" content="sleepaudio 内网首页：每晚一行的报告与整夜回放入口。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d0c0a'/%3E%3Cellipse cx='16' cy='19' rx='10' ry='4.5' fill='none' stroke='%23d8a253' stroke-width='1.6'/%3E%3Cpath d='M7 19c3 0 3-4 6-4s3 4 6 4 3-4 6-4' fill='none' stroke='%23d8a253' stroke-width='1.6'/%3E%3C/svg%3E">
+<script>try{var t=localStorage.getItem('gs-proto-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="proto.css">
+</head>
+<body data-page="nas">
+<a class="skip" href="#nights">跳到夜间记录</a>
+
+<header class="mini-top">
+  <div class="left">
+    <a class="wordmark" href="index.html"><i></i>sleepaudio</a>
+    <span class="crumb">192.168.10.4:8099 · 仅内网</span>
+  </div>
+  <div class="left">
+    <a class="btn btn--quiet" href="index.html">原型索引</a>
+    <button class="iconbtn" data-theme-toggle aria-label="切换明暗主题" title="切换明暗主题">
+      <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4">
+        <circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 0 0 0 14z" fill="currentColor" stroke="none"/>
+      </svg>
+    </button>
+  </div>
+</header>
+
+<main class="listen-main">
+  <div class="listen-head">
+    <p class="kicker">飞牛 NAS · /vol1/1000/webdav/sleep</p>
+    <h1>夜间记录</h1>
+    <p class="sub">每晚一行。报告可看时间线与核验队列，回放按 5 分钟分段推流；原始录音仍走 WebDAV。</p>
+  </div>
+
+  <div class="service">
+    <span><i class="dot ok"></i>服务运行中</span>
+    <span>轮询 <b>20 秒</b></span>
+    <span>最近分析 <b>07:41</b></span>
+    <span>占用 <b>4.2 GB</b></span>
+    <span>已分析 <b>3 / 3 晚</b></span>
+  </div>
+
+  <section class="nights" id="nights" aria-label="夜间记录列表">
+    <div class="night-row">
+      <div>
+        <div class="night-date">
+          <a href="report.html">12.16 → 12.17</a>
+          <span class="badge live">最新</span>
+          <span class="badge">第 3 夜</span>
+        </div>
+        <p class="night-range">23:12 – 07:04 · 7 小时 52 分 · 95 段 · 分析于 07:41</p>
+      </div>
+      <div class="night-figs">
+        <span>鼾声 <b id="n1Snore">19.4%</b></span>
+        <span>间隙 <b id="n1Gap">9</b></span>
+        <span>梦话 <b id="n1Talk">7</b></span>
+        <span>底噪 <b id="n1Floor">−64.8</b></span>
+      </div>
+      <div class="night-actions">
+        <a class="btn" href="report.html">看报告</a>
+        <a class="btn" href="listen.html">听整夜</a>
+      </div>
+    </div>
+
+    <div class="night-row">
+      <div>
+        <div class="night-date">
+          <a href="report.html">12.15 → 12.16</a>
+          <span class="badge">第 2 夜</span>
+        </div>
+        <p class="night-range">23:40 – 06:58 · 7 小时 18 分 · 88 段 · 分析于 07:12</p>
+      </div>
+      <div class="night-figs">
+        <span>鼾声 <b>23.1%</b></span>
+        <span>间隙 <b>12</b></span>
+        <span>梦话 <b>4</b></span>
+        <span>底噪 <b>−66.2</b></span>
+      </div>
+      <div class="night-actions">
+        <a class="btn" href="report.html">看报告</a>
+        <a class="btn" href="listen.html">听整夜</a>
+      </div>
+    </div>
+
+    <div class="night-row">
+      <div>
+        <div class="night-date">
+          <a href="report.html">12.14 → 12.15</a>
+          <span class="badge">第 1 夜</span>
+        </div>
+        <p class="night-range">00:02 – 07:11 · 7 小时 9 分 · 86 段 · 分析于 07:28</p>
+      </div>
+      <div class="night-figs">
+        <span>鼾声 <b>11.8%</b></span>
+        <span>间隙 <b>5</b></span>
+        <span>梦话 <b>9</b></span>
+        <span>底噪 <b>−63.5</b></span>
+      </div>
+      <div class="night-actions">
+        <a class="btn" href="report.html">看报告</a>
+        <a class="btn" href="listen.html">听整夜</a>
+      </div>
+    </div>
+
+    <div class="night-row pending">
+      <div>
+        <div class="night-date">
+          <span class="mono">12.17 → 12.18</span>
+          <span class="badge">等待今晚</span>
+        </div>
+        <p class="night-range">手机开始录音后，这里会出现分段的进度；每 5 分钟封一段就并入分析。</p>
+      </div>
+      <div class="night-figs"><span>还没有录音</span></div>
+      <div class="night-actions"></div>
+    </div>
+  </section>
+
+  <p class="nas-note">报告端口只提供 report/ 下的报告与片段、listen/ 的回放流；裸 part-*.wav 与 meta.json 返回 403，原始音频请走 WebDAV。</p>
+
+  <footer class="listen-foot">
+    <span>sleepaudio · 本地分析 · 无云端上传</span>
+    <span class="mono">每 20 秒轮询</span>
+  </footer>
+</main>
+
+<script src="proto.js"></script>
+<script>
+(function () {
+  const P = window.Proto;
+  const s = P.night.stats;
+  const set = function (id, text) { document.getElementById(id).textContent = text; };
+  set('n1Snore', s.snorePct.toFixed(1) + '%');
+  set('n1Gap', String(s.gaps));
+  set('n1Talk', String(s.talkEpisodes));
+  set('n1Floor', '−' + Math.abs(P.NIGHT.noiseFloor).toFixed(1));
+})();
+</script>
+</body>
+</html>

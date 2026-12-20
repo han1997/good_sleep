@@ -1,0 +1,23 @@
+services:
+  sleepaudio:
+    build: .
+    container_name: sleepaudio
+    restart: always
+    network_mode: bridge
+    ports:
+      - 8099:8099
+    volumes:
+      # 飞牛 WebDAV(/webdav/sleep) 对应的真实路径
+      - /vol1/1000/webdav/sleep:/data
+    environment:
+      - TZ=Asia/Shanghai
+    user: "1000:1001"
+    command: ["python", "-m", "sleepaudio", "watch", "--dir", "/data",
+              "--interval", "20", "--serve", "8099", "--keep-days", "30"]
+    cpus: "2.0"
+    mem_limit: 1g
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"

@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>good_sleep · 软件 UI 原型</title>
+<meta name="description" content="睡眠录音、夜间报告、整夜回放与 NAS 首页的 UI 重设计原型。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d0c0a'/%3E%3Cellipse cx='16' cy='19' rx='10' ry='4.5' fill='none' stroke='%23d8a253' stroke-width='1.6'/%3E%3Cpath d='M7 19c3 0 3-4 6-4s3 4 6 4 3-4 6-4' fill='none' stroke='%23d8a253' stroke-width='1.6'/%3E%3C/svg%3E">
+<script>try{var t=localStorage.getItem('gs-proto-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="proto.css">
+</head>
+<body data-page="index">
+<main class="landing">
+  <header class="landing-top">
+    <span class="wordmark"><i></i>good_sleep</span>
+    <div class="left" style="display:flex;align-items:center;gap:16px">
+      <span class="kicker">UI prototype · v1.1 · 2026.12</span>
+      <button class="iconbtn" data-theme-toggle aria-label="切换明暗主题" title="切换明暗主题">
+        <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4">
+          <circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 0 0 0 14z" fill="currentColor" stroke="none"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <section class="landing-hero">
+    <div>
+      <p class="kicker">Redesign · 录音 / 报告 / 回放 / NAS</p>
+      <h1>把整夜的证据，<br>排成一条安静的线。</h1>
+      <p>四个界面共用一套深色仪器风格：时间线优先、数字可扫读、一屏只有一个主行动。这是评审用原型，不改动现有代码；确认后再按这里的结构落到 Java 与 Python 模板。</p>
+    </div>
+    <div class="meta">
+      <div><span>页面</span><b>4</b></div>
+      <div><span>字体</span><b>系统无衬线 + 等宽</b></div>
+      <div><span>外部资源</span><b>0</b></div>
+      <div><span>数据</span><b>合成夜 · 95 段</b></div>
+    </div>
+  </section>
+
+  <nav class="screens" aria-label="原型页面">
+    <a class="screen-row" href="mobile/index.html#/tonight">
+      <span class="ino">V2</span>
+      <h2>手机 App 原型<small>MOBILE/INDEX.HTML · 390 × 844 · 可点</small></h2>
+      <p>v2 把 App 作为唯一主入口：今晚、报告、回放、我的四个 Tab 打通，真实片段可听；核验、录音状态机、跳过安静回放全部可逐步点通。</p>
+      <span class="arrow">→</span>
+    </a>
+    <a class="screen-row" href="mobile/flows.html">
+      <span class="ino">V2</span>
+      <h2>原型思路与交互流程<small>MOBILE/FLOWS.HTML · 说明文档</small></h2>
+      <p>为什么把重心转到 App、六条设计主张、一天里的四个使用时刻、五条核心流程的状态机与分支、界面清单与交互规范、落地路线与待确认项。</p>
+      <span class="arrow">→</span>
+    </a>
+    <a class="screen-row" href="app.html">
+      <span class="ino">01</span>
+      <h2>录音 App<small>APP.HTML · 390 × 844</small></h2>
+      <p>计时器是唯一的大数字，开始 / 停止是唯一的主按钮。开录检查、NAS 同步、上一晚报告都在一屏内。</p>
+      <span class="arrow">→</span>
+    </a>
+    <a class="screen-row" href="report.html">
+      <span class="ino">02</span>
+      <h2>夜间报告<small>REPORT.HTML · 桌面与手机</small></h2>
+      <p>整夜密度时间线开场，事件核验台取代四张等权表格；片段统一在底部播放器里听，待核验进度可回看。</p>
+      <span class="arrow">→</span>
+    </a>
+    <a class="screen-row" href="listen.html">
+      <span class="ino">03</span>
+      <h2>整夜回放<small>LISTEN.HTML · 手机优先</small></h2>
+      <p>分段轨道上有事件标记，点任意位置跳转；上一事件 / 下一事件、增益档位、自动接段都在拇指范围内。</p>
+      <span class="arrow">→</span>
+    </a>
+    <a class="screen-row" href="nas.html">
+      <span class="ino">04</span>
+      <h2>NAS 首页<small>NAS.HTML · 内网列表</small></h2>
+      <p>每晚一行：日期、时长、鼾声占比、间隙数，直达报告或回放。服务状态与轮询间隔放在页头，不占主视线。</p>
+      <span class="arrow">→</span>
+    </a>
+  </nav>
+
+  <section class="notes" style="padding-top:42px">
+    <div>
+      <h2>这一轮修订</h2>
+      <ul>
+        <li><b>一套数据</b>：报告、App 的上一晚、NAS 的最新一行都读同一份 mock 夜，鼾声占比、间隙数、梦话段数与底噪不再手写。</li>
+        <li><b>手机端核验不丢信息</b>：事件行改成两行，第二行保留相对底噪与 LF/HF；重置入口移到核验进度旁边，五个标签不再横向溢出。</li>
+        <li><b>回放跳转分两层</b>：先选小时，再看该小时的 12 个 5 分钟分段；95 个按钮不再铺满一屏。</li>
+        <li><b>轨道分三层</b>：鼾声密度、梦话、咳嗽各有基线，小时标签在窄屏每 2 小时一个，不再互相压字。</li>
+        <li><b>NAS 手机端竖排</b>：日期、数值、两个动作各占一行；App 也跟随明暗主题，四页共用同一套 token。</li>
+      </ul>
+    </div>
+    <div>
+      <h2>还没做</h2>
+      <ul>
+        <li><b>空态与错误态</b>：NAS 离线、上传失败、分析失败、没有可用片段，目前只有文案规范，没有画进页面。</li>
+        <li><b>真机校准</b>：WebView 的字体回退、刘海安全区与 1440 以上的超宽布局还没验证。</li>
+        <li><b>真实整夜流</b>：原型里的播放是时间轴模拟，片段时间轴与真实分段边界尚未接。</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="notes">
+    <div>
+      <h2>为什么这样改</h2>
+      <ul>
+        <li><b>卡片墙 → 一条时间线</b>：原来的五个等权数字卡和 5 秒柱图没有主次。现在八小时压成密度带，悬停读分钟，间隙直接叠在带上。</li>
+        <li><b>四个表格 → 一个核验台</b>：鼾声、梦话、咳嗽、间隙拆成标签页，默认停在“待核验”；听过自动打勾，进度 0/12 一眼可见。</li>
+        <li><b>每行一个 audio → 一个播放器</b>：40 个原生播放器既难按也难扫读。点行打开底部播放器，可拖动、可关闭，行内只留数值。</li>
+        <li><b>九个按钮 → 一个主行动</b>：App 里未开录时只出现“开始录音”；录音中出现“停止并保存”；保存后出现“分析这一晚”。</li>
+        <li><b>原生暗色 → 有意的暗色</b>：不是把白底反色，而是暖黑、单一琥珀、低饱和事件色；夜里看不刺眼，白天仍清楚。</li>
+        <li><b>去掉外部依赖</b>：不加载 Google Fonts、不引 CDN 图标；NAS 断外网、手机 WebView 离线都能完整打开。</li>
+      </ul>
+    </div>
+    <div>
+      <h2>设计语汇</h2>
+      <div class="tokens" aria-label="色板">
+        <span class="swatch"><i style="background:var(--bg)"></i><span>bg<br>#0d0c0a</span></span>
+        <span class="swatch"><i style="background:var(--surface)"></i><span>surface</span></span>
+        <span class="swatch"><i style="background:var(--fg)"></i><span>fg</span></span>
+        <span class="swatch"><i style="background:var(--muted)"></i><span>muted</span></span>
+        <span class="swatch"><i style="background:var(--accent)"></i><span>accent</span></span>
+        <span class="swatch"><i style="background:var(--snore)"></i><span>鼾声</span></span>
+        <span class="swatch"><i style="background:var(--talk)"></i><span>梦话</span></span>
+        <span class="swatch"><i style="background:var(--cough)"></i><span>咳嗽</span></span>
+        <span class="swatch"><i style="background:var(--gap)"></i><span>间隙</span></span>
+      </div>
+      <div class="type-spec">
+        <div class="t3">Night 03 / Timeline / dBFS</div>
+        <div class="t1">整夜时间线</div>
+        <div class="t2">正文 15px，行高 1.6；标签 10.5px 等宽大写；数字全部 tabular，避免行间跳动。</div>
+        <div class="t4">01:42:15 · −64.8 dBFS</div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center">
+        <button class="btn btn--primary" type="button">主按钮</button>
+        <button class="btn" type="button">次按钮</button>
+        <span class="tag snore"><i></i>鼾声</span>
+        <span class="tag gap"><i></i>间隙</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="notes" style="padding-top:42px">
+    <div>
+      <h2>已定的口径</h2>
+      <ul>
+        <li><b>一律用墙钟时间</b>：报告、回放、App 都显示 01:42，不再写“从开录算起”。原始 offset 仍留在 events.csv。</li>
+        <li><b>“段”是表的单位</b>：间隔 ≤1.2 秒的原始事件合并成段，和耳朵听到的一次鼾声更接近。</li>
+        <li><b>不叫“呼吸暂停”</b>：没有血氧时只能说“疑似间隙”，避免把候选当 AHI。</li>
+        <li><b>间隙和事件分开解释</b>：间隙给了安静时长与“之后的声音”，但仍不推断低通气。</li>
+        <li><b>手机优先</b>：报告在 390px 宽下先成立，再补桌面；不依赖 hover 才能完成核验。</li>
+      </ul>
+    </div>
+    <div>
+      <h2>后续落地顺序</h2>
+      <div class="checklist">
+        <div><i>01</i>把 proto.css 的 token 与组件样式拆进 report.py / listen.py 的内联 CSS，不引入构建工具。</div>
+        <div><i>02</i>report.py：用同一份 result 渲染 SVG 时间线与核验台，删除旧卡片墙和四张表；导出文件保持不变。</div>
+        <div><i>03</i>listen.py：套用同一套 token；跳转改为“小时 + 5 分钟”两级；声音仍走 <span class="mono">../listen/part?gain=</span> 与 Range，不落地副本。</div>
+        <div><i>04</i>MainActivity.buildUi：按 app.html 重排，先换视觉，保留现有控件 id 与回调，再改状态机。</div>
+        <div><i>05</i>watch._write_index：套用 nas.html，保留只有报告与回放可见的 403 白名单。</div>
+        <div><i>06</i>验收：390×844 WebView 与 1440 桌面各走一遍；无横向滚动、无外链请求、events.csv 数值与旧版一致；手机端核验行不丢 LF/HF。</div>
+      </div>
+    </div>
+  </section>
+
+  <p class="serve-note">预览：在仓库根目录运行 <span class="mono">python -m http.server 8124</span>，再开 <span class="mono">http://127.0.0.1:8124/prototype/</span>。片段与整夜流需要 HTTP 源，直接双击 HTML 时片段不会播放。</p>
+
+  <footer class="foot">
+    <span>good_sleep · UI 原型 v1.1 · 不改动现有代码</span>
+    <span>报告数据为合成夜；回放片段来自 analyze/sample-report</span>
+  </footer>
+</main>
+
+<script src="proto.js"></script>
+</body>
+</html>

@@ -1,0 +1,2442 @@
+/* good_sleep · 手机 App 原型 — mobile.js
+   Single-page phone prototype: Tonight (recording state machine), Report (timeline +
+   verification queue), Playback (skip-silence chain / timeline mode), Settings.
+   Mock night data uses the same seeded generator as ../proto.js so numbers match the
+   desktop prototype and the docs. Clips are the real sample clips in
+   analyze/sample-report/clips (relative), with a timed fallback when audio cannot load. */
+
+(function () {
+  'use strict';
+
+  /* ============================================================
+     0. helpers & icons
+     ============================================================ */
+
+  const $ = function (s, r) { return (r || document).querySelector(s); };
+  const $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  const pad2 = function (n) { return String(n).padStart(2, '0'); };
+  const round = function (v, n) { const f = Math.pow(10, n || 0); return Math.round(v * f) / f; };
+  const clamp = function (v, lo, hi) { return Math.max(lo, Math.min(hi, v)); };
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+
+  const ICONS = {
+    moon: '<path d="M16.6 12.2A6.9 6.9 0 0 1 7.8 3.4a6.9 6.9 0 1 0 8.8 8.8z"/>',
+    bars: '<path d="M4.5 16.2v-5.4M10 16.2V4.8M15.5 16.2V8.6"/>',
+    headphones: '<path d="M4 13.2v-2.4a6 6 0 0 1 12 0v2.4"/><rect x="3" y="12.4" width="3.6" height="5.2" rx="1.6"/><rect x="13.4" y="12.4" width="3.6" height="5.2" rx="1.6"/>',
+    sliders: '<path d="M4 6.6h7M15 6.6h1.4M4 13.4h1.4M9.4 13.4H16"/><circle cx="13" cy="6.6" r="1.7"/><circle cx="7.4" cy="13.4" r="1.7"/>',
+    cloud: '<path d="M6.4 15.6h7.3a3.3 3.3 0 0 0 .5-6.6 4.7 4.7 0 0 0-9.1-1.3 3.9 3.9 0 0 0 1.3 7.9z"/><path d="M10 9.6v3.6M8.5 11.7l1.5 1.5 1.5-1.5"/>',
+    'chevron-down': '<path d="M5 7.8l5 5 5-5"/>',
+    'chevron-right': '<path d="M7.8 5l5 5-5 5"/>',
+    'arrow-right': '<path d="M4 10h11M10.6 5.6L15 10l-4.4 4.4"/>',
+    'arrow-up-right': '<path d="M6 14L14 6M7 6h7v7"/>',
+    play: '<path d="M6.8 4.4v11.2L15.4 10z" fill="currentColor" stroke="none"/>',
+    pause: '<rect x="5.6" y="4.4" width="3" height="11.2" rx="1" fill="currentColor" stroke="none"/><rect x="11.4" y="4.4" width="3" height="11.2" rx="1" fill="currentColor" stroke="none"/>',
+    prev: '<path d="M14 5l-5 5 5 5"/><path d="M5.8 5v10"/>',
+    next: '<path d="M6 5l5 5-5 5"/><path d="M14.2 5v10"/>',
+    check: '<path d="M4.4 10.4l3.5 3.5 7.4-8.2"/>',
+    x: '<path d="M5.4 5.4l9.2 9.2M14.6 5.4l-9.2 9.2"/>',
+    calendar: '<rect x="3.4" y="4.8" width="13.2" height="11.8" rx="2.6"/><path d="M3.4 8.6h13.2M7 3v3.4M13 3v3.4"/>',
+    mic: '<rect x="8" y="2.8" width="4" height="8.6" rx="2"/><path d="M4.8 9.4a5.2 5.2 0 0 0 10.4 0M10 14.6v2.6"/>',
+    bell: '<path d="M5.4 14.6V9.2a4.6 4.6 0 0 1 9.2 0v5.4M3.8 14.6h12.4M8.4 16.8a1.8 1.8 0 0 0 3.2 0"/>',
+    bolt: '<path d="M11.2 2.6L5 11h4.2l-1 6.4L15 9h-4.2z"/>',
+    info: '<circle cx="10" cy="10" r="7"/><path d="M10 9.2v4.4M10 6.2v.2"/>'
+  };
+
+  function icon(name, size) {
+    size = size || 20;
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 20 20" fill="none" stroke="currentColor" ' +
+      'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || '') + '</svg>';
+  }
+
+  function mountIcons(root) {
+    $$('[data-icon]', root || document).forEach(function (n) {
+      if (n.dataset.iconDone === '1') return;
+      n.innerHTML = icon(n.dataset.icon, parseInt(n.dataset.iconSize || '20', 10));
+      n.dataset.iconDone = '1';
+    });
+  }
+
+  /* ============================================================
+     1. data — three nights, same generator as ../proto.js
+     ============================================================ */
+
+  const CLIP_DIR = '../../analyze/sample-report/clips/';
+  const CLIPS = {
+    snore: ['snore-001', 'snore-002', 'snore-003', 'snore-004', 'snore-005', 'snore-006',
+      'snore-007', 'snore-008', 'snore-009', 'snore-010', 'snore-011', 'snore-012',
+      'snore-013', 'snore-014', 'snore-015', 'snore-016', 'snore-017', 'snore-018',
+      'snore-019', 'snore-020'],
+    talk: ['talk-001', 'talk-002'],
+    cough: ['cough-001'],
+    gap: ['gap-001', 'gap-002', 'gap-003', 'gap-004']
+  };
+  const KIND_LABEL = { snore: '鼾声', talk: '梦话', cough: '咳嗽', gap: '疑似间隙' };
+
+  const NIGHT_REGS = [
+    {
+      id: 'n3', no: 3, label: '第 3 夜', date: '12.16 → 12.17', plan: '基线复测 · 侧卧',
+      startClock: '23:12', endClock: '07:04', analyzedAt: '07:41',
+      startSec: 23 * 3600 + 12 * 60, duration: 7 * 3600 + 52 * 60,
+      seed: 0x5eed1284, noiseFloor: -64.8, session: 'session-20261216-231204'
+    },
+    {
+      id: 'n2', no: 2, label: '第 2 夜', date: '12.15 → 12.16', plan: '基线 1 · 仰卧',
+      startClock: '23:26', endClock: '06:58', analyzedAt: '07:29',
+      startSec: 23 * 3600 + 26 * 60, duration: 7 * 3600 + 32 * 60,
+      seed: 0x5eed2002, noiseFloor: -63.9, session: 'session-20261215-232601'
+    },
+    {
+      id: 'n1', no: 1, label: '第 1 夜', date: '12.14 → 12.15', plan: '适应期 · 仰卧',
+      startClock: '23:48', endClock: '06:40', analyzedAt: '07:08',
+      startSec: 23 * 3600 + 48 * 60, duration: 6 * 3600 + 52 * 60,
+      seed: 0x5eed1001, noiseFloor: -65.6, session: 'session-20261214-234803'
+    }
+  ];
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function clipFor(kind, i) {
+    const list = CLIPS[kind] || CLIPS.snore;
+    return CLIP_DIR + list[i % list.length] + '.wav';
+  }
+
+  function buildNight(reg) {
+    const rand = mulberry32(reg.seed);
+    const D = reg.duration;
+    const bins = Math.ceil(D / 60);
+    const density = new Array(bins).fill(0);
+
+    function pressure(minute) {
+      const m = minute;
+      let p = 0.55 + 0.45 * Math.sin(m * 0.021 + 1.1);
+      p *= 0.75 + 0.25 * Math.sin(m * 0.093 + 0.3);
+      if (m < 48) p *= 0.25 + 0.55 * (m / 48);
+      if (m > bins - 55) p *= 0.45;
+      if (minute > 118 && minute < 143) p *= 0.18;
+      if (minute > 352 && minute < 371) p *= 0.12;
+      return Math.max(0.05, Math.min(0.92, p));
+    }
+
+    const raw = [];
+    for (let m = 0; m < bins; m++) {
+      if (rand() < pressure(m) * 0.84) {
+        const start = m * 60 + rand() * 46;
+        const dur = 7 + Math.pow(rand(), 1.5) * 74;
+        raw.push({ start: start, end: Math.min(D, start + dur) });
+      }
+    }
+    raw.sort(function (a, b) { return a.start - b.start; });
+
+    const episodes = [];
+    raw.forEach(function (r) {
+      const last = episodes[episodes.length - 1];
+      if (last && r.start - last.end <= 1.2) {
+        last.end = Math.max(last.end, r.end);
+      } else {
+        episodes.push({ start: r.start, end: r.end, merged: 0 });
+      }
+    });
+
+    const events = [];
+    episodes.forEach(function (ep, i) {
+      const duration = ep.end - ep.start;
+      ep.merged = Math.max(0, Math.round(duration / 9) - 1);
+      events.push({
+        id: 's' + i,
+        kind: 'snore',
+        start: round(ep.start, 2),
+        dur: round(duration, 2),
+        rel_db: round(13 + rand() * 15, 1),
+        lf: round(0.56 + rand() * 0.38, 2),
+        hf: round(0.02 + rand() * 0.16, 2),
+        conf: round(0.52 + rand() * 0.46, 2),
+        merged: ep.merged
+      });
+    });
+
+    function pushSparse(kind, count, minDur, maxDur, lf0, lf1, hf0, hf1) {
+      for (let i = 0; i < count; i++) {
+        const start = 180 + rand() * (D - 600);
+        const dur = minDur + rand() * (maxDur - minDur);
+        events.push({
+          id: kind[0] + i,
+          kind: kind,
+          start: round(start, 2),
+          dur: round(dur, 2),
+          rel_db: round(9 + rand() * 16, 1),
+          lf: round(lf0 + rand() * (lf1 - lf0), 2),
+          hf: round(hf0 + rand() * (hf1 - hf0), 2),
+          conf: round(0.38 + rand() * 0.48, 2)
+        });
+      }
+    }
+    pushSparse('talk', 7, 1.6, 17.5, 0.18, 0.58, 0.16, 0.48);
+    pushSparse('cough', 4, 0.2, 0.85, 0.14, 0.42, 0.52, 0.87);
+
+    events.sort(function (a, b) { return a.start - b.start; });
+
+    events.filter(function (e) { return e.kind === 'snore'; }).forEach(function (e) {
+      let b = Math.floor(e.start / 60);
+      let t = e.start;
+      while (t < e.start + e.dur && b < bins) {
+        const segEnd = Math.min(e.start + e.dur, (b + 1) * 60);
+        density[b] = Math.min(60, density[b] + (segEnd - t));
+        t = segEnd;
+        b++;
+      }
+    });
+
+    const snore = events.filter(function (e) { return e.kind === 'snore'; });
+    const gaps = [];
+    for (let i = 1; i < snore.length - 1 && gaps.length < 9; i++) {
+      const ep = snore[i];
+      const next = snore[i + 1];
+      const quiet = next.start - (ep.start + ep.dur);
+      if (quiet >= 14 && rand() < 0.34) {
+        const start = ep.start + ep.dur + 0.3;
+        const dur = Math.min(quiet - 1.5, 9 + rand() * 18);
+        if (dur < 8) continue;
+        gaps.push({
+          kind: 'gap',
+          start: round(start, 2),
+          dur: round(dur, 2),
+          after: next.kind,
+          margin_db: round(2.2 + rand() * 4.6, 1),
+          conf: round(0.7 + rand() * 0.27, 2)
+        });
+      }
+    }
+
+    let si = 0, ti = 0, ci = 0, gi = 0;
+    events.forEach(function (e) {
+      e.key = e.kind + '@' + e.start;
+      if (e.kind === 'snore') e.clip = clipFor('snore', si++);
+      else if (e.kind === 'talk') e.clip = clipFor('talk', ti++);
+      else if (e.kind === 'cough') e.clip = clipFor('cough', ci++);
+    });
+    gaps.forEach(function (g) {
+      g.key = 'gap@' + g.start;
+      g.clip = clipFor('gap', gi++);
+    });
+
+    const snoreS = events.reduce(function (s, e) { return s + (e.kind === 'snore' ? e.dur : 0); }, 0);
+    const talkS = events.reduce(function (s, e) { return s + (e.kind === 'talk' ? e.dur : 0); }, 0);
+    const coughS = events.reduce(function (s, e) { return s + (e.kind === 'cough' ? e.dur : 0); }, 0);
+    const snoreEpisodes = events.filter(function (e) { return e.kind === 'snore'; }).length;
+    const talkEpisodes = events.filter(function (e) { return e.kind === 'talk'; }).length;
+    const coughEpisodes = events.filter(function (e) { return e.kind === 'cough'; }).length;
+
+    const auditPool = events.slice().sort(function (a, b) { return a.conf - b.conf; });
+    const audit = auditPool.slice(0, 12);
+    audit.forEach(function (e) { e.audit = true; });
+
+    const longestGap = gaps.reduce(function (m, g) { return Math.max(m, g.dur); }, 0);
+    const gapS = gaps.reduce(function (s, g) { return s + g.dur; }, 0);
+    const audibleS = snoreS + talkS + coughS;
+    const cueS = audibleS + gapS;
+
+    const partList = [];
+    for (let s = 0; s < D; s += 300) partList.push({ start: s, end: Math.min(D, s + 300) });
+
+    const byKey = {};
+    events.forEach(function (e) { byKey[e.key] = e; });
+    gaps.forEach(function (g) { byKey[g.key] = g; });
+
+    return {
+      id: reg.id,
+      reg: reg,
+      events: events,
+      gaps: gaps,
+      density: density,
+      audit: audit,
+      auditSorted: audit.slice().sort(function (a, b) { return a.conf - b.conf || a.start - b.start; }),
+      gapsSorted: gaps.slice().sort(function (a, b) { return a.start - b.start; }),
+      byKey: byKey,
+      parts: partList.length,
+      partList: partList,
+      stats: {
+        duration: D,
+        snoreS: round(snoreS, 1),
+        snorePct: round(snoreS / D * 100, 1),
+        snoreEpisodes: snoreEpisodes,
+        talkS: round(talkS, 1),
+        talkEpisodes: talkEpisodes,
+        coughS: round(coughS, 1),
+        coughEpisodes: coughEpisodes,
+        gaps: gaps.length,
+        longestGap: round(longestGap, 1),
+        audit: audit.length,
+        audibleS: round(audibleS, 1),
+        cueS: round(cueS, 1),
+        cueShare: cueS / D
+      }
+    };
+  }
+
+  const NIGHTS = NIGHT_REGS.map(buildNight);
+  const LATEST = NIGHTS[0];
+
+  function nightById(id) { return NIGHTS.find(function (n) { return n.id === id; }) || null; }
+
+  /* ---------- time formatting ---------- */
+
+  function wall(night, t, withSec) {
+    const tt = (night.reg.startSec + Math.max(0, t)) % 86400;
+    const h = Math.floor(tt / 3600), m = Math.floor((tt % 3600) / 60), s = Math.floor(tt % 60);
+    return withSec === false ? pad2(h) + ':' + pad2(m) : pad2(h) + ':' + pad2(m) + ':' + pad2(s);
+  }
+  function span(sec) {
+    const t = Math.max(0, Math.round(sec || 0));
+    const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+    return h ? h + ':' + pad2(m) + ':' + pad2(s) : pad2(m) + ':' + pad2(s);
+  }
+  function fmtSec(sec) {
+    const t = Math.max(0, Math.round(sec || 0));
+    const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+    return h ? h + ':' + pad2(m) + ':' + pad2(s) : m + ':' + pad2(s);
+  }
+  function humanDur(sec) {
+    const t = Math.max(0, Math.round(sec || 0));
+    const h = Math.floor(t / 3600), m = Math.round((t % 3600) / 60);
+    if (h && m) return h + ' 小时 ' + m + ' 分';
+    if (h) return h + ' 小时';
+    return m + ' 分';
+  }
+  function humanShort(sec) {
+    sec = Math.max(0, Math.round(sec));
+    if (sec >= 3600) return Math.floor(sec / 3600) + ' 小时 ' + Math.round((sec % 3600) / 60) + ' 分';
+    if (sec >= 60) return Math.floor(sec / 60) + ' 分 ' + (sec % 60) + ' 秒';
+    return sec + ' 秒';
+  }
+  function fmtDb(v) { return '−' + Math.abs(v).toFixed(1) + ' dBFS'; }
+  function confClass(c) { return c < 0.55 ? 'low' : c < 0.75 ? 'mid' : ''; }
+
+  /* ============================================================
+     2. store & persistence
+     ============================================================ */
+
+  const AUDIT_KEY = 'gs-app-audit-v1';
+  const THEME_KEY = 'gs-proto-theme';
+
+  const store = {
+    tab: 'tonight',
+    nightId: NIGHTS[0].id,
+    audit: {},
+    permAsked: false,
+    reportTab: 'audit',
+    reportLimit: 30
+  };
+
+  (function loadAudit() {
+    try {
+      const raw = localStorage.getItem(AUDIT_KEY);
+      const obj = raw ? JSON.parse(raw) : {};
+      if (obj && typeof obj === 'object') store.audit = obj;
+    } catch (e) { /* private mode */ }
+  })();
+
+  function saveAudit() {
+    try { localStorage.setItem(AUDIT_KEY, JSON.stringify(store.audit)); } catch (e) { /* ignore */ }
+  }
+  function getJudged(night, key) {
+    const m = store.audit[night.id];
+    return (m && m[key]) || null;
+  }
+  function activeNight() { return nightById(store.nightId) || NIGHTS[0]; }
+  function auditStats(night) {
+    const m = store.audit[night.id] || {};
+    let done = 0, right = 0, wrong = 0;
+    night.audit.forEach(function (e) {
+      const j = m[e.key];
+      if (j) { done++; if (j.v === 'right') right++; else wrong++; }
+    });
+    return { total: night.audit.length, done: done, pending: night.audit.length - done, right: right, wrong: wrong };
+  }
+
+  /* ============================================================
+     3. Clip engine — real audio with a timed fallback
+     ============================================================ */
+
+  const Clip = (function () {
+    const audio = new Audio();
+    audio.preload = 'auto';
+    let ses = null;
+    let seq = 0;
+    let simTimer = null;
+
+    function clearSim() { if (simTimer) { clearInterval(simTimer); simTimer = null; } }
+    function emitState() { if (ses && ses.cb.onState) ses.cb.onState(!!ses.playing); }
+    function emitTick() {
+      if (!ses) return;
+      let t, d;
+      if (ses.mode === 'audio') {
+        t = audio.currentTime || 0;
+        d = (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (ses.item.dur || t || 1);
+      } else {
+        t = Math.min(ses.dur, Math.max(0, (performance.now() - ses.startedAt) / 1000));
+        d = ses.dur;
+      }
+      ses.t = t; ses.d = d;
+      if (ses.cb.onTick) ses.cb.onTick(t, d);
+    }
+    function finish(id) {
+      if (!ses || ses.id !== id) return;
+      clearSim();
+      ses.playing = false;
+      ses.t = ses.d || ses.t;
+      const s = ses;
+      if (s.cb.onTick) s.cb.onTick(s.t, s.d);
+      if (s.cb.onState) s.cb.onState(false);
+      if (s.cb.onEnd) s.cb.onEnd(s.item);
+    }
+    function runSim(id) {
+      clearSim();
+      simTimer = setInterval(function () {
+        if (!ses || ses.id !== id) { clearSim(); return; }
+        emitTick();
+        if ((performance.now() - ses.startedAt) / 1000 >= ses.dur) finish(id);
+      }, 100);
+    }
+    function startSim(id) {
+      if (!ses || ses.id !== id || ses.mode === 'sim') return;
+      ses.mode = 'sim';
+      const base = (ses.item.dur && ses.item.dur > 0) ? clamp(ses.item.dur, 2.4, 7) : 4;
+      ses.dur = base;
+      ses.startedAt = performance.now() - (ses.t || 0) * 1000;
+      ses.playing = true;
+      emitState();
+      emitTick();
+      runSim(id);
+    }
+
+    audio.addEventListener('timeupdate', function () { if (ses && ses.mode === 'audio') emitTick(); });
+    audio.addEventListener('durationchange', function () { if (ses && ses.mode === 'audio') emitTick(); });
+    audio.addEventListener('ended', function () { if (ses && ses.mode === 'audio') finish(ses.id); });
+    audio.addEventListener('error', function () { if (ses && ses.mode === 'audio') startSim(ses.id); });
+    audio.addEventListener('playing', function () {
+      if (ses && ses.mode === 'audio') { ses.playing = true; emitState(); }
+    });
+    audio.addEventListener('pause', function () {
+      if (ses && ses.mode === 'audio' && ses.playing) { ses.playing = false; emitState(); }
+    });
+
+    function play(item, cb, opts) {
+      clearSim();
+      try { audio.pause(); } catch (e) { /* ignore */ }
+      const id = ++seq;
+      ses = { id: id, item: item, mode: 'audio', cb: cb || {}, playing: false, t: 0, d: 0, startedAt: 0, dur: 0 };
+      audio.src = item.clip;
+      audio.volume = (opts && opts.volume != null) ? clamp(opts.volume, 0, 1) : 1;
+      try { audio.currentTime = 0; } catch (e) { /* ignore */ }
+      let p = null;
+      try { p = audio.play(); } catch (e) { /* ignore */ }
+      if (p && p.catch) {
+        p.catch(function () {
+          if (ses && ses.id === id && ses.mode === 'audio' && !ses.playing) startSim(id);
+        });
+      }
+      return id;
+    }
+    function pause() {
+      if (!ses) return;
+      if (ses.mode === 'audio') {
+        try { audio.pause(); } catch (e) { /* ignore */ }
+        if (ses.playing) { ses.playing = false; emitState(); }
+      } else if (ses.playing) {
+        clearSim();
+        ses.pausedAt = Math.min(ses.dur, (performance.now() - ses.startedAt) / 1000);
+        ses.t = ses.pausedAt;
+        ses.playing = false;
+        emitState();
+      }
+    }
+    function resume() {
+      if (!ses || ses.playing) return;
+      const id = ses.id;
+      if (ses.mode === 'audio') {
+        if (ses.t >= ses.d - 0.05) return;
+        let p = null;
+        try { p = audio.play(); } catch (e) { /* ignore */ }
+        if (p && p.catch) p.catch(function () { if (ses && ses.id === id) startSim(id); });
+      } else {
+        ses.startedAt = performance.now() - (ses.pausedAt || 0) * 1000;
+        ses.playing = true;
+        emitState();
+        runSim(id);
+      }
+    }
+    function stop() {
+      clearSim();
+      ses = null;
+      try { audio.pause(); audio.removeAttribute('src'); } catch (e) { /* ignore */ }
+    }
+    function seek(f) {
+      if (!ses) return;
+      f = clamp(f, 0, 1);
+      if (ses.mode === 'audio') {
+        if (isFinite(audio.duration) && audio.duration > 0) {
+          try { audio.currentTime = f * audio.duration; } catch (e) { /* ignore */ }
+          emitTick();
+        }
+      } else {
+        ses.startedAt = performance.now() - f * ses.dur * 1000;
+        ses.pausedAt = f * ses.dur;
+        ses.t = f * ses.dur;
+        emitTick();
+      }
+    }
+    function setVolume(v) {
+      try { audio.volume = clamp(v, 0, 1); } catch (e) { /* ignore */ }
+    }
+
+    return {
+      play: play, pause: pause, resume: resume, stop: stop, seek: seek, setVolume: setVolume,
+      hasSession: function () { return !!ses; },
+      isPlaying: function () { return !!(ses && ses.playing); }
+    };
+  })();
+
+  /* ============================================================
+     4. sheets + toast
+     ============================================================ */
+
+  const sheetLayer = $('#sheetLayer');
+  let sheetCtx = { name: null, onClose: null };
+  let toastTimer = null;
+
+  function toast(msg) {
+    const el = $('#toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('on'); }, 2300);
+  }
+
+  function bindSheetDrag() {
+    const grab = $('.sheet-grab', sheetLayer);
+    const sheet = $('.sheet', sheetLayer);
+    if (!grab || !sheet) return;
+    let startY = 0, dy = 0, dragging = false;
+    grab.addEventListener('pointerdown', function (e) {
+      dragging = true; startY = e.clientY; dy = 0;
+      sheetLayer.classList.add('dragging');
+      try { grab.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    });
+    grab.addEventListener('pointermove', function (e) {
+      if (!dragging) return;
+      dy = Math.max(0, e.clientY - startY);
+      sheet.style.transform = 'translateY(' + dy + 'px)';
+    });
+    function end() {
+      if (!dragging) return;
+      dragging = false;
+      sheetLayer.classList.remove('dragging');
+      sheet.style.transform = '';
+      if (dy > 90) closeSheet();
+    }
+    grab.addEventListener('pointerup', end);
+    grab.addEventListener('pointercancel', end);
+  }
+
+  function openSheet(name, html, onClose) {
+    sheetCtx = { name: name, onClose: onClose || null };
+    sheetLayer.innerHTML = '<div class="sheet-backdrop" data-close-sheet></div>' +
+      '<div class="sheet" role="dialog" aria-modal="true" tabindex="-1">' + html + '</div>';
+    mountIcons(sheetLayer);
+    void sheetLayer.offsetWidth;
+    sheetLayer.classList.add('open');
+    sheetLayer.setAttribute('aria-hidden', 'false');
+    bindSheetDrag();
+    const sheet = $('.sheet', sheetLayer);
+    if (sheet) { try { sheet.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+  }
+
+  function closeSheet() {
+    if (!sheetLayer.classList.contains('open')) return;
+    const ctx = sheetCtx;
+    sheetLayer.classList.remove('open', 'dragging');
+    sheetLayer.setAttribute('aria-hidden', 'true');
+    sheetCtx = { name: null, onClose: null };
+    if (ctx && ctx.onClose) { try { ctx.onClose(); } catch (e) { /* ignore */ } }
+    setTimeout(function () {
+      if (!sheetLayer.classList.contains('open')) sheetLayer.innerHTML = '';
+    }, 360);
+  }
+
+  /* ============================================================
+     5. 今晚 — recording state machine
+     ============================================================ */
+
+  const rec = {
+    phase: 'idle', prepStart: 0, recStart: 0,
+    prepTimer: null, recTimer: null, analyzeTimer: null, dialTimer: null
+  };
+  const recEls = {
+    card: $('#recCard'), label: $('#recLabel'), timer: $('#recTimer'), sub: $('#recSub'),
+    guide: $('#recGuide'), btn: $('#recBtn'), under: $('#underAction')
+  };
+  const DIAL = { cx: 130, cy: 130, r1: 104, n: 64 };
+  let dialTicks = [];
+
+  function buildDial() {
+    const svg = $('#dialSvg');
+    if (!svg) return;
+    let out = '';
+    out += '<circle class="dial-breathe" cx="130" cy="130" r="98" fill="none" stroke="var(--accent)" stroke-width="1.2"/>';
+    out += '<circle cx="130" cy="130" r="88" fill="var(--dial-well)"/>';
+    out += '<circle cx="130" cy="130" r="88" fill="none" stroke="var(--line)" stroke-width="1" opacity=".7"/>';
+    out += '<g class="dial-spin"><circle cx="130" cy="130" r="113" fill="none" stroke="var(--accent)" stroke-width="1.4" stroke-linecap="round" stroke-dasharray="1.5 21"/></g>';
+    for (let i = 0; i < DIAL.n; i++) {
+      out += '<line x1="0" y1="0" x2="0" y2="0" stroke="var(--line-2)" stroke-width="2.2" stroke-linecap="round"/>';
+    }
+    svg.innerHTML = out;
+    dialTicks = $$('line', svg);
+    dialTicks.forEach(function (ln, i) {
+      const a = (i / DIAL.n) * Math.PI * 2 - Math.PI / 2;
+      ln._c = Math.cos(a);
+      ln._s = Math.sin(a);
+    });
+  }
+
+  function setTick(ln, len, dy) {
+    const r = DIAL.r1 + len;
+    ln.setAttribute('x1', (DIAL.cx + ln._c * DIAL.r1).toFixed(1));
+    ln.setAttribute('y1', (DIAL.cy + ln._s * DIAL.r1).toFixed(1));
+    ln.setAttribute('x2', (DIAL.cx + ln._c * (r + dy)).toFixed(1));
+    ln.setAttribute('y2', (DIAL.cy + ln._s * (r + dy)).toFixed(1));
+  }
+
+  function paintDialIdle() {
+    dialTicks.forEach(function (ln, i) {
+      const len = i % 4 === 0 ? 6.5 : 4;
+      setTick(ln, len, 0);
+      ln.setAttribute('stroke', 'var(--line-2)');
+      ln.setAttribute('opacity', i % 4 === 0 ? 0.9 : 0.5);
+    });
+  }
+
+  function stopDialAnim() {
+    if (rec.dialTimer) { clearInterval(rec.dialTimer); rec.dialTimer = null; }
+  }
+
+  function startDialAnim(kind) {
+    stopDialAnim();
+    rec.dialTimer = setInterval(function () {
+      const t = performance.now() / 1000;
+      dialTicks.forEach(function (ln, i) {
+        let v;
+        if (kind === 'live') {
+          v = 0.16 + 0.84 * Math.abs(Math.sin(t * 2.1 + i * 0.52) * Math.sin(t * 0.83 + i * 0.19 + 1.2));
+          v = Math.max(v, i % 4 === 0 ? 0.22 : 0.1);
+        } else {
+          v = 0.12 + 0.22 * Math.abs(Math.sin(t * 1.15 + i * 0.33));
+        }
+        setTick(ln, 3 + 13 * v, 0);
+        ln.setAttribute('opacity', (0.3 + 0.7 * v).toFixed(2));
+        ln.setAttribute('stroke', v > 0.52 ? 'var(--accent)' : 'var(--line-2)');
+      });
+    }, 90);
+  }
+
+  function fmtElapsed(sec) {
+    const t = Math.max(0, Math.floor(sec));
+    return pad2(Math.floor(t / 3600)) + ':' + pad2(Math.floor((t % 3600) / 60)) + ':' + pad2(t % 60);
+  }
+
+  function setRecPhase(phase) {
+    rec.phase = phase;
+    clearInterval(rec.prepTimer); rec.prepTimer = null;
+    clearInterval(rec.recTimer); rec.recTimer = null;
+    clearTimeout(rec.analyzeTimer); rec.analyzeTimer = null;
+    stopDialAnim();
+
+    const el = recEls;
+    const st = LATEST.stats;
+    el.card.dataset.phase = phase;
+    $('#checksBlock').hidden = phase !== 'idle';
+    el.btn.disabled = false;
+    el.btn.classList.remove('is-busy');
+    el.under.hidden = true;
+    $('#tabLiveTonight').hidden = !(phase === 'prep' || phase === 'rec');
+
+    if (phase === 'idle') {
+      $('#sbClock').textContent = '23:12';
+      el.label.textContent = '待机';
+      el.timer.textContent = '00:00:00';
+      el.sub.textContent = '今晚还没有开始录音';
+      el.guide.textContent = '点“开始录音”：先测 2 秒电平，10 秒后自动开录，然后锁屏。';
+      el.btn.textContent = '开始录音';
+      paintDialIdle();
+      return;
+    }
+    if (phase === 'prep') {
+      rec.prepStart = performance.now();
+      el.label.textContent = '准备中 · 测电平';
+      el.timer.textContent = '00:00:00';
+      el.sub.textContent = '正在测环境电平…';
+      el.guide.textContent = '正在测 2 秒环境电平…';
+      el.btn.textContent = '取消开录';
+      startDialAnim('calm');
+      rec.prepTimer = setInterval(prepTick, 100);
+      return;
+    }
+    if (phase === 'rec') {
+      rec.recStart = performance.now();
+      el.label.textContent = '录音中 · 第 1 段';
+      el.sub.textContent = '每 5 分钟封一段 · 边录边传';
+      el.guide.textContent = '锁屏后继续录音。停止时先点“停止并保存”，不要清后台。';
+      el.btn.textContent = '停止并保存';
+      startDialAnim('live');
+      rec.recTimer = setInterval(recTick, 200);
+      recTick();
+      return;
+    }
+    if (phase === 'saved') {
+      $('#sbClock').textContent = '07:04';
+      el.label.textContent = '已保存 · 07:04 停止';
+      el.timer.textContent = '07:52:00';
+      el.sub.textContent = '示例夜 · ' + LATEST.parts + ' 段 · ' + humanDur(LATEST.reg.duration);
+      el.guide.textContent = '文件已保存。点“分析这一晚”生成报告。';
+      el.btn.textContent = '分析这一晚';
+      paintDialIdle();
+      return;
+    }
+    if (phase === 'analyzing') {
+      $('#sbClock').textContent = '07:04';
+      el.label.textContent = '分析中';
+      el.timer.textContent = '07:52:00';
+      el.sub.textContent = '读取 ' + LATEST.parts + ' 个分段…';
+      el.guide.textContent = '计算整夜时间线、事件与疑似间隙…';
+      el.btn.textContent = '分析中…';
+      el.btn.disabled = true;
+      el.btn.classList.add('is-busy');
+      startDialAnim('calm');
+      return;
+    }
+    if (phase === 'done') {
+      $('#sbClock').textContent = '07:04';
+      el.label.textContent = '报告已生成';
+      el.timer.textContent = '07:52:00';
+      el.sub.textContent = st.snoreEpisodes + ' 段鼾声 · ' + st.gaps + ' 次疑似间隙 · ' + st.audit + ' 段待核验';
+      el.guide.textContent = '先花 3 分钟核验最不确定的 ' + st.audit + ' 段，再看整夜回放。';
+      el.btn.textContent = '看报告';
+      el.under.hidden = false;
+      el.under.textContent = '先听 ' + st.audit + ' 段待核验的 →';
+      paintDialIdle();
+    }
+  }
+
+  function prepTick() {
+    if (rec.phase !== 'prep') return;
+    const t = (performance.now() - rec.prepStart) / 1000;
+    if (t < 2) {
+      recEls.label.textContent = '准备中 · 测电平';
+      recEls.sub.textContent = '正在测环境电平…';
+      recEls.guide.textContent = '正在测 2 秒环境电平…';
+    } else if (t < 10) {
+      const left = Math.max(1, Math.ceil(10 - t));
+      recEls.label.textContent = '倒计时';
+      recEls.sub.textContent = left + ' 秒后自动开录';
+      recEls.guide.textContent = '放好手机就别再挪动；' + left + ' 秒后自动开录。';
+    } else {
+      setRecPhase('rec');
+    }
+  }
+
+  function recTick() {
+    if (rec.phase !== 'rec') return;
+    const elapsed = (performance.now() - rec.recStart) / 1000;
+    recEls.timer.textContent = fmtElapsed(elapsed);
+    const part = Math.floor(elapsed / 300) + 1;
+    recEls.label.textContent = '录音中 · 第 ' + part + ' 段';
+    recEls.sub.textContent = part > 1 ? '第 ' + (part - 1) + ' 段已封段上传' : '每 5 分钟封一段 · 边录边传';
+  }
+
+  function openPermSheet() {
+    const rows = [
+      { icon: 'mic', title: '麦克风', desc: '只在点“开始录音”后启用，录制夜间声音；不后台偷录。' },
+      { icon: 'bell', title: '通知', desc: '常驻通知显示录音状态与已录时长，避免被系统清理。' },
+      { icon: 'bolt', title: '忽略电池优化', desc: '允许整夜后台运行；不需要定位、通讯录或联网权限。' }
+    ].map(function (r) {
+      return '<div class="perm-row"><span class="perm-icon">' + icon(r.icon, 20) + '</span>' +
+        '<span><b>' + r.title + '</b><small>' + r.desc + '</small></span></div>';
+    }).join('');
+    openSheet('perm',
+      '<div class="sheet-grab"><i></i></div><div class="sheet-body">' +
+      '<div class="sheet-title-row"><h2>开录前确认</h2>' +
+      '<button class="iconbtn iconbtn--sm" type="button" data-close-sheet aria-label="关闭">' + icon('x', 16) + '</button></div>' +
+      '<p class="sheet-lede">good_sleep 只申请录音必需的三项权限，全部只在本机使用。</p>' +
+      '<div class="perm-list">' + rows + '</div>' +
+      '<div class="perm-actions">' +
+      '<button class="btn btn--primary btn--xl" type="button" id="permOk">全部允许并开始</button>' +
+      '<button class="btn btn--ghost" type="button" data-close-sheet>暂不允许</button>' +
+      '</div></div>', null);
+  }
+
+  function onRecBtn() {
+    switch (rec.phase) {
+      case 'idle':
+        if (!store.permAsked) openPermSheet();
+        else setRecPhase('prep');
+        break;
+      case 'prep':
+        setRecPhase('idle');
+        toast('已取消开录');
+        break;
+      case 'rec':
+        setRecPhase('saved');
+        toast('已保存示例夜 · ' + LATEST.parts + ' 段');
+        break;
+      case 'saved':
+        setRecPhase('analyzing');
+        rec.analyzeTimer = setTimeout(function () {
+          if (rec.phase !== 'analyzing') return;
+          setRecPhase('done');
+          toast('报告已生成');
+        }, 1600);
+        break;
+      case 'done':
+        go('report');
+        break;
+      default:
+        break;
+    }
+  }
+
+  function renderSpark(host, night) {
+    const bins = night.density;
+    const n = 64, W = 300, H = 44;
+    let out = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">';
+    for (let i = 0; i < n; i++) {
+      const a = Math.floor(i * bins.length / n);
+      const b = Math.max(a + 1, Math.floor((i + 1) * bins.length / n));
+      let sum = 0, cnt = 0;
+      for (let j = a; j < b && j < bins.length; j++) { sum += bins[j]; cnt++; }
+      const frac = clamp((sum / Math.max(1, cnt)) / 60, 0, 1);
+      const h = Math.max(2, frac * (H - 4));
+      out += '<rect x="' + (i * W / n + 0.5).toFixed(1) + '" y="' + (H - h + 2).toFixed(1) +
+        '" width="' + (W / n - 1.7).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="1" fill="var(--snore)" opacity="' +
+        (0.3 + 0.6 * frac).toFixed(2) + '"/>';
+    }
+    out += '</svg>';
+    host.innerHTML = out;
+  }
+
+  function renderTonightLast() {
+    const n = LATEST, st = n.stats;
+    $('#lastDate').textContent = n.reg.date;
+    $('#figSnore').textContent = st.snorePct.toFixed(1) + '%';
+    $('#figGap').textContent = st.gaps + ' 次';
+    $('#figTalk').textContent = st.talkEpisodes + ' 段';
+    $('#figFloor').textContent = '−' + Math.abs(n.reg.noiseFloor).toFixed(1);
+    $('#figSpan').textContent = n.reg.startClock + ' – ' + n.reg.endClock + ' · ' + humanDur(n.reg.duration);
+    $('#syncText').textContent = n.parts + ' / ' + n.parts + ' 段已上传';
+    $('#listenTopLabel').textContent = '先听 ' + st.audit + ' 段';
+    renderSpark($('#lastSpark'), n);
+
+    const d = new Date();
+    const week = '日一二三四五六'[d.getDay()];
+    $('#tonightDate').textContent = (d.getMonth() + 1) + '月' + d.getDate() + '日 周' + week + ' · 第 4 夜';
+  }
+
+  function bindTonight() {
+    recEls.btn.addEventListener('click', onRecBtn);
+    recEls.under.addEventListener('click', function () { go('report', { verify: '1' }); });
+    $('#openMeBtn').addEventListener('click', function () { go('me'); });
+
+    $$('[data-check]').forEach(function (input) {
+      input.addEventListener('change', function () {
+        const done = $$('[data-check]:checked').length;
+        $('#checkCount').textContent = done + ' / 3';
+        input.closest('.check-row').classList.toggle('ok', input.checked);
+      });
+    });
+
+    const lastCard = $('#lastCard');
+    lastCard.addEventListener('click', function (e) {
+      if (e.target.closest('button')) return;
+      go('report');
+    });
+    lastCard.addEventListener('keydown', function (e) {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target === lastCard) { e.preventDefault(); go('report'); }
+    });
+    $('#reportTopBtn').addEventListener('click', function (e) { e.stopPropagation(); go('report'); });
+    $('#listenTopBtn').addEventListener('click', function (e) { e.stopPropagation(); go('report', { verify: '1' }); });
+  }
+
+  /* ============================================================
+     6. 报告 — summary, timeline, events, verification
+     ============================================================ */
+
+  let reportDirty = true;
+  const tlState = { t: 0, nightId: null, geom: null };
+
+  const TAB_NOTE = {
+    audit: '置信度 = 判定规则里最贴近门槛的一项的余量，0 表示刚好压线。先听这 12 段：判对、判错都会成为校准标签，攒够 100 条再换数据驱动的分类器。',
+    snore: '判据：低频 &lt;500 Hz 占比 ≥45%、高频 &gt;2 kHz ≤45%、过零率低、平坦度 ≤0.22。间隔 ≤1.2 秒的短事件合并成一段，所以一次鼾声可能是一行长段。',
+    talk: '1.5–20 秒、过零率 0.035–0.35、质心 400–4500 Hz、平坦度 ≥0.07。过短的“人声”可能只是床响。',
+    cough: '≤0.9 秒的宽带爆发：高频占比 ≥50%、过零率 ≥0.25、平坦度 ≥0.15。听到低沉“呼噜”多半是判错了。',
+    gap: '规则：鼾声结束 → 8–45 秒安静（峰值不超过底噪 +5 dB）→ 下一次声音。这是候选，不是 AHI；没有血氧，无法区分无声的低通气。'
+  };
+
+  function renderVerifyCard(night) {
+    const zone = $('#verifyZone');
+    if (!zone) return;
+    const a = auditStats(night);
+    const C = 2 * Math.PI * 21;
+    const pct = a.total ? a.done / a.total : 0;
+    const allDone = a.pending === 0;
+    zone.innerHTML = '<section class="card verify-card' + (allDone ? ' is-done' : '') + '">' +
+      '<div class="verify-ring" aria-hidden="true"><svg viewBox="0 0 50 50">' +
+      '<circle cx="25" cy="25" r="21" fill="none" stroke="var(--line)" stroke-width="4"/>' +
+      '<circle cx="25" cy="25" r="21" fill="none" stroke="' + (allDone ? 'var(--ok)' : 'var(--accent)') + '" stroke-width="4" stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - pct)).toFixed(1) + '"/>' +
+      '</svg><span>' + a.done + '/' + a.total + '</span></div>' +
+      '<div class="verify-copy"><h3>' + (allDone ? '待核验已全部听完' : a.pending + ' 段置信度最低，先听这些') + '</h3>' +
+      '<p>' + (allDone
+        ? '判对 ' + a.right + ' · 判错 ' + a.wrong + ' · 已记为校准标签'
+        : '已核验 ' + a.done + ' / ' + a.total + ' · 判对、判错都会成为校准标签') + '</p></div>' +
+      '<button class="btn ' + (allDone ? 'btn--outline' : 'btn--primary') + ' btn--sm" id="startVerify" type="button">' +
+      (allDone ? '查看结果' : a.done ? '继续核验' : '开始核验') + '</button></section>';
+  }
+
+  function eventTabs(night) {
+    const a = auditStats(night);
+    const st = night.stats;
+    return [
+      { id: 'audit', label: '待核验', count: a.pending },
+      { id: 'snore', label: '鼾声', count: st.snoreEpisodes },
+      { id: 'talk', label: '梦话', count: st.talkEpisodes },
+      { id: 'cough', label: '咳嗽', count: st.coughEpisodes },
+      { id: 'gap', label: '间隙', count: st.gaps }
+    ];
+  }
+
+  function rowHTML(night, it, tab) {
+    const judged = getJudged(night, it.key);
+    const isGap = it.kind === 'gap';
+    let stateCls = '', iconName = 'play';
+    if (judged) {
+      if (judged.v === 'right') { stateCls = 'ok'; iconName = 'check'; }
+      else { stateCls = 'bad'; iconName = 'x'; }
+    }
+    let flag = '';
+    if (judged) {
+      flag = judged.v === 'right'
+        ? '<span class="ev-flag ok">已标：判对</span>'
+        : '<span class="ev-flag bad">判错 · ' + esc(REASONS[judged.label] || '未说明') + '</span>';
+    }
+    const cCls = confClass(it.conf);
+    let meta;
+    if (isGap) {
+      meta = '<span>安静 ' + it.dur.toFixed(1) + ' 秒 · 之后：' + (KIND_LABEL[it.after] || it.after) + '</span>' +
+        '<span>置信度 <b class="conf ' + cCls + '">' + it.conf.toFixed(2) + '</b></span>';
+    } else {
+      meta = '<span>相对底噪 +' + it.rel_db.toFixed(1) + ' dB</span>' +
+        '<span>LF ' + Math.round(it.lf * 100) + ' · HF ' + Math.round(it.hf * 100) + '</span>' +
+        '<span>置信度 <b class="conf ' + cCls + '">' + it.conf.toFixed(2) + '</b></span>';
+    }
+    return '<button class="ev-item" type="button" data-key="' + it.key + '">' +
+      '<span class="ev-main"><span class="ev-top"><b class="ev-time">' + wall(night, it.start) + '</b>' +
+      '<span class="tag ' + it.kind + '"><i></i>' + KIND_LABEL[it.kind] + '</span>' +
+      '<span class="ev-dur">' + it.dur.toFixed(1) + ' 秒</span></span>' +
+      '<span class="ev-meta">' + flag + meta + '</span></span>' +
+      '<span class="ev-state ' + stateCls + '">' + icon(iconName, 15) + '</span></button>';
+  }
+
+  function renderEventZone(night) {
+    const zone = $('#eventZone');
+    if (!zone) return;
+    const tab = store.reportTab;
+    let html = '<div class="chips" role="tablist" aria-label="事件类型">';
+    eventTabs(night).forEach(function (t) {
+      html += '<button class="chip" role="tab" type="button" data-tab="' + t.id + '" aria-selected="' + (t.id === tab) + '">' +
+        t.label + ' <b>' + t.count + '</b></button>';
+    });
+    html += '</div><div class="ev-list" id="evList">';
+
+    let items;
+    if (tab === 'audit') items = night.auditSorted;
+    else if (tab === 'gap') items = night.gapsSorted;
+    else items = night.events.filter(function (e) { return e.kind === tab; }).sort(function (a, b) { return a.start - b.start; });
+
+    const rows = items.slice(0, store.reportLimit);
+    if (!rows.length) html += '<p class="empty-row" style="padding:28px 0;text-align:center;color:var(--muted);font-size:13px">没有检测到该类型事件。</p>';
+    rows.forEach(function (it) { html += rowHTML(night, it, tab); });
+    html += '</div>';
+    if (items.length > store.reportLimit) {
+      html += '<button class="more-rows" id="moreRows" type="button">显示更多（还剩 ' + (items.length - store.reportLimit) + ' 段）</button>';
+    }
+    html += '<p class="tab-note">' + TAB_NOTE[tab] + '</p>';
+    zone.innerHTML = html;
+  }
+
+  function renderReport() {
+    const night = activeNight();
+    const st = night.stats;
+    reportDirty = false;
+    const sc = $('#reportScroll');
+    const C = 2 * Math.PI * 30;
+    const pct = st.snorePct;
+
+    let html = '';
+    html += '<header class="top-head"><div><p class="eyebrow">NIGHT REPORT</p><h1 class="v-title">夜间报告</h1></div>' +
+      '<button class="pill-btn" id="nightSwitchR" type="button" aria-label="切换夜晚">' +
+      '<span data-icon="calendar" data-icon-size="15"></span>' + night.reg.label +
+      '<span data-icon="chevron-down" data-icon-size="14"></span></button></header>';
+    html += '<p class="report-meta">' + night.reg.date + ' · ' + night.reg.plan + ' · ' +
+      night.reg.startClock + ' – ' + night.reg.endClock + ' · ' + humanDur(night.reg.duration) + '</p>';
+
+    /* summary */
+    html += '<section class="card summary-card" aria-label="昨晚概览">' +
+      '<div class="sum-main"><div><p class="kicker">整夜鼾声占比</p>' +
+      '<p class="sum-big">' + pct.toFixed(1) + '<span>%</span></p>' +
+      '<p class="sum-note">' + humanDur(st.snoreS) + ' · ' + st.snoreEpisodes + ' 段</p></div>' +
+      '<div class="sum-ring" aria-hidden="true"><svg viewBox="0 0 76 76">' +
+      '<circle cx="38" cy="38" r="30" fill="none" stroke="var(--line)" stroke-width="6"/>' +
+      '<circle cx="38" cy="38" r="30" fill="none" stroke="var(--snore)" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - Math.min(1, pct / 100))).toFixed(1) + '"/>' +
+      '</svg></div></div>' +
+      '<div class="sum-bar" aria-hidden="true"><i style="width:' + Math.min(100, pct).toFixed(1) + '%"></i></div>' +
+      '<div class="sum-grid">' +
+      '<div><span>疑似间隙</span><b>' + st.gaps + '<small>次</small></b><em>最长 ' + st.longestGap + ' 秒</em></div>' +
+      '<div><span>梦话</span><b>' + st.talkEpisodes + '<small>段</small></b><em>共 ' + Math.round(st.talkS) + ' 秒</em></div>' +
+      '<div><span>咳嗽</span><b>' + st.coughEpisodes + '<small>次</small></b><em>短促声</em></div>' +
+      '</div>' +
+      '<div class="quality-row"><span><i class="dot ok"></i>录音电平正常 · 底噪 ' + fmtDb(night.reg.noiseFloor) + '</span>' +
+      '<span>' + night.parts + ' 段 · 分析于 ' + night.reg.analyzedAt + '</span></div></section>';
+
+    /* verify card mount point */
+    html += '<div id="verifyZone"></div>';
+
+    /* timeline */
+    html += '<section class="block" aria-label="整夜时间线">' +
+      '<div class="sec-head"><h2>整夜时间线</h2><span class="sec-count">拖动查看任意时刻</span></div>' +
+      '<div class="card tl-card">' +
+      '<div class="tl-readout" id="tlReadout"></div>' +
+      '<div class="tl-host" id="tlHost"></div>' +
+      '<div class="tl-foot"><div class="legend">' +
+      '<span><i style="background:var(--snore)"></i>鼾声</span>' +
+      '<span><i style="background:var(--gap);opacity:.6"></i>疑似间隙</span>' +
+      '<span><i style="background:var(--talk)"></i>梦话</span>' +
+      '<span><i style="background:var(--cough)"></i>咳嗽</span>' +
+      '</div><button class="btn btn--outline btn--sm" id="tlPlayBtn" type="button">从 01:42 听起</button></div>' +
+      '</div></section>';
+
+    /* events */
+    html += '<section class="block" aria-label="事件">' +
+      '<div class="sec-head"><h2>事件</h2><span class="sec-count">点一条试听 · 听完可判对错</span></div>' +
+      '<div id="eventZone"></div></section>';
+
+    /* how to read */
+    html += '<section class="block" aria-label="怎么读">' +
+      '<div class="sec-head"><h2>这份报告怎么读</h2></div>' +
+      '<div class="card read-card">' +
+      '<p><b>相对底噪</b>：事件响度减去当晚局部底噪，不是绝对音量；换房间或摆位后不可直接比较。</p>' +
+      '<p><b>置信度</b>：0 表示刚好压线，1 表示离门槛很远；越低越该先回听。</p>' +
+      '<p><b>疑似间隙</b>：只用声音判定——鼾声后安静 8–45 秒，再出现下一次声音。不是 AHI，更不是呼吸暂停。</p>' +
+      '<button class="linkbtn" id="methodBtn" type="button">判定规则与免责声明 →</button>' +
+      '</div>' +
+      '<p class="fineprint">只做声音记录与候选整理，不是诊断。若出现憋醒、白天嗜睡、晨起头痛，或床伴看到呼吸停顿，请直接做 HSAT / PSG，把这份报告和片段带给医生。</p>' +
+      '</section>';
+
+    sc.innerHTML = html;
+    mountIcons(sc);
+    sc.scrollTop = 0;
+
+    renderVerifyCard(night);
+    renderEventZone(night);
+    drawTimeline();
+  }
+
+  function drawTimeline() {
+    const night = activeNight();
+    const host = $('#tlHost');
+    if (!host) return;
+    const W = Math.max(280, host.clientWidth || 326);
+    const H = 136, top = 8, BASE = 94, maxH = BASE - top, D = night.reg.duration;
+    const plotW = W - 4, padL = 2;
+    const x = function (t) { return padL + plotW * t / D; };
+    const bins = night.density, n = bins.length, bw = plotW / n;
+
+    let out = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="整夜鼾声密度、疑似间隙、梦话与咳嗽时间线">';
+    out += '<rect x="' + padL + '" y="' + top + '" width="' + plotW + '" height="' + maxH + '" fill="currentColor" opacity=".025" rx="4"/>';
+    [0.25, 0.5, 0.75].forEach(function (f) {
+      const y = BASE - maxH * f;
+      out += '<line x1="' + padL + '" y1="' + y + '" x2="' + (padL + plotW) + '" y2="' + y + '" stroke="var(--line)" stroke-width="1" opacity=".45"/>';
+    });
+    for (let i = 0; i < n; i++) {
+      const sec = bins[i];
+      if (sec <= 0) continue;
+      const h = Math.max(1.6, maxH * Math.min(1, sec / 58));
+      const op = (0.32 + 0.68 * Math.min(1, sec / 42)).toFixed(2);
+      out += '<rect x="' + (padL + plotW * i / n).toFixed(2) + '" y="' + (BASE - h).toFixed(1) +
+        '" width="' + Math.max(0.9, bw + 0.25).toFixed(2) + '" height="' + h.toFixed(1) +
+        '" fill="var(--snore)" opacity="' + op + '" rx=".4"/>';
+    }
+    night.gaps.forEach(function (g) {
+      const x0 = x(g.start), x1 = x(g.start + g.dur);
+      out += '<rect x="' + x0.toFixed(1) + '" y="' + top + '" width="' + Math.max(2.5, x1 - x0).toFixed(1) +
+        '" height="' + maxH + '" fill="var(--gap)" opacity=".16" rx="1"/>';
+      out += '<line x1="' + x0.toFixed(1) + '" y1="' + top + '" x2="' + x0.toFixed(1) + '" y2="' + (BASE + 4) +
+        '" stroke="var(--gap)" stroke-width="1.2" opacity=".55" stroke-dasharray="2 3"/>';
+    });
+    out += '<line x1="' + padL + '" y1="' + (BASE + 2) + '" x2="' + (padL + plotW) + '" y2="' + (BASE + 2) + '" stroke="var(--line-2)" stroke-width="1"/>';
+    out += '<line x1="' + padL + '" y1="104" x2="' + (padL + plotW) + '" y2="104" stroke="var(--line-2)" stroke-width="1" opacity=".25"/>';
+    out += '<line x1="' + padL + '" y1="114" x2="' + (padL + plotW) + '" y2="114" stroke="var(--line-2)" stroke-width="1" opacity=".25"/>';
+    night.events.forEach(function (e) {
+      if (e.kind === 'talk') {
+        out += '<rect x="' + x(e.start).toFixed(1) + '" y="106" width="' + Math.max(2, plotW * e.dur / D).toFixed(1) + '" height="5" fill="var(--talk)" opacity=".9" rx="1"/>';
+      } else if (e.kind === 'cough') {
+        out += '<rect x="' + x(e.start).toFixed(1) + '" y="116" width="' + Math.max(2, plotW * e.dur / D).toFixed(1) + '" height="5" fill="var(--cough)" opacity=".9" rx="1"/>';
+      }
+    });
+    const startAbs = night.reg.startSec;
+    const firstTick = Math.ceil((startAbs + 1800) / 7200) * 7200;
+    for (let abs = firstTick; abs < startAbs + D - 600; abs += 7200) {
+      const tt = abs - startAbs;
+      const xx = x(tt);
+      out += '<line x1="' + xx.toFixed(1) + '" y1="' + top + '" x2="' + xx.toFixed(1) + '" y2="' + BASE +
+        '" stroke="var(--line-2)" stroke-width="1" opacity=".4" stroke-dasharray="2 3"/>';
+      out += '<text x="' + xx.toFixed(1) + '" y="131" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" fill="var(--faint)">' + wall(night, tt, false) + '</text>';
+    }
+    out += '<g id="tlCursor"><line x1="0" y1="' + top + '" x2="0" y2="' + (BASE + 2) + '" stroke="var(--fg)" stroke-width="1.1" opacity=".65"/>' +
+      '<circle cx="0" cy="' + top + '" r="3" fill="var(--fg)"/></g>';
+    out += '</svg>';
+    host.innerHTML = out;
+
+    tlState.geom = { W: W, D: D, x: x, padL: padL, plotW: plotW, svg: host.querySelector('svg'), cursor: host.querySelector('#tlCursor') };
+    if (tlState.nightId !== night.id) {
+      tlState.nightId = night.id;
+      let bi = 0;
+      for (let i = 1; i < bins.length; i++) { if (bins[i] > bins[bi]) bi = i; }
+      tlState.t = clamp((bi + 0.5) * 60, 60, D - 60);
+    }
+    bindTimelineScrub(night);
+    paintTimelineCursor(night);
+  }
+
+  function paintTimelineCursor(night) {
+    const g = tlState.geom;
+    if (!g || !g.cursor) return;
+    const t = tlState.t;
+    g.cursor.setAttribute('transform', 'translate(' + g.x(t).toFixed(1) + ',0)');
+    const bin = Math.min(night.density.length - 1, Math.floor(t / 60));
+    const snoreS = Math.round(night.density[bin]);
+    const inMin = function (e) { return e.start < (bin + 1) * 60 && e.start + e.dur > bin * 60; };
+    const talk = night.events.filter(function (e) { return e.kind === 'talk' && inMin(e); }).length;
+    const cough = night.events.filter(function (e) { return e.kind === 'cough' && inMin(e); }).length;
+    const gap = night.gaps.filter(function (x) { return x.start < (bin + 1) * 60 && x.start + x.dur > bin * 60; }).length;
+    const segs = ['鼾声 ' + snoreS + ' 秒'];
+    if (gap) segs.push('间隙 ' + gap);
+    if (talk) segs.push('梦话 ' + talk);
+    if (cough) segs.push('咳嗽 ' + cough);
+    const readout = $('#tlReadout');
+    if (readout) readout.innerHTML = '<b>' + wall(night, t, false) + '</b><span>' + segs.join(' · ') + '</span>';
+    const btn = $('#tlPlayBtn');
+    if (btn) btn.textContent = '从 ' + wall(night, t, false) + ' 听起';
+  }
+
+  function bindTimelineScrub(night) {
+    const host = $('#tlHost');
+    if (!host) return;
+    const svg = host.querySelector('svg');
+    if (!svg) return;
+    let dragging = false;
+    function apply(e) {
+      const g = tlState.geom;
+      if (!g) return;
+      const r = svg.getBoundingClientRect();
+      const px = (e.clientX - r.left) * (g.W / r.width);
+      tlState.t = clamp((px - g.padL) / g.plotW * g.D, 0, g.D);
+      paintTimelineCursor(night);
+    }
+    svg.addEventListener('pointerdown', function (e) {
+      dragging = true;
+      try { svg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      apply(e);
+      e.preventDefault();
+    });
+    svg.addEventListener('pointermove', function (e) { if (dragging) apply(e); });
+    ['pointerup', 'pointercancel'].forEach(function (ev) {
+      svg.addEventListener(ev, function () { dragging = false; });
+    });
+  }
+
+  function refreshReportAudit(night) {
+    setTabBadges();
+    if (!night || night.id !== store.nightId) return;
+    renderVerifyCard(night);
+    const sc = $('#reportScroll');
+    if (sc && $('#eventZone')) {
+      const top = sc.scrollTop;
+      renderEventZone(night);
+      sc.scrollTop = top;
+    }
+  }
+
+  function bindReport() {
+    const sc = $('#reportScroll');
+    sc.addEventListener('click', function (e) {
+      const night = activeNight();
+      if (e.target.closest('#nightSwitchR')) { openNightsSheet(); return; }
+      if (e.target.closest('#startVerify')) { openVerifyQueue(night); return; }
+      if (e.target.closest('#tlPlayBtn')) { go('listen', { from: Math.round(tlState.t) }); return; }
+      const chip = e.target.closest('.chip[data-tab]');
+      if (chip) {
+        store.reportTab = chip.dataset.tab;
+        store.reportLimit = 30;
+        const top = sc.scrollTop;
+        renderEventZone(night);
+        sc.scrollTop = top;
+        return;
+      }
+      const ev = e.target.closest('.ev-item');
+      if (ev) { openEventSheet(night, ev.dataset.key, {}); return; }
+      if (e.target.closest('#moreRows')) {
+        store.reportLimit += 40;
+        const top = sc.scrollTop;
+        renderEventZone(night);
+        sc.scrollTop = top;
+        return;
+      }
+      if (e.target.closest('#methodBtn')) { openMethodSheet(); return; }
+    });
+  }
+
+  /* ---------- event sheet & verification queue ---------- */
+
+  const REASONS = {
+    talk: '梦话', cough: '咳嗽', snore: '鼾声', env: '环境声', unclear: '听不清',
+    notgap: '不是间隙', long: '安静超过 45 秒', other: '期间有声音'
+  };
+
+  let es = null; // { nightId, key, item, queue, qi, timer, playback }
+
+  function hashStr(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+
+  function waveHTML(key) {
+    const rnd = mulberry32(hashStr(key));
+    const n = 42;
+    let bars = '';
+    for (let i = 0; i < n; i++) {
+      const env = 0.35 + 0.65 * Math.pow(Math.sin(Math.PI * (i + 0.5) / n), 0.55);
+      const v = clamp(env * (0.35 + 0.65 * rnd()), 0.12, 1);
+      bars += '<i style="--h:' + Math.round(v * 100) + '%"></i>';
+    }
+    return '<div class="wave-row">' + bars + '</div><div class="wave-row on">' + bars + '</div>';
+  }
+
+  function reasonsFor(item) {
+    if (item.kind === 'gap') {
+      return [
+        { id: 'notgap', label: '不是间隙' },
+        { id: 'long', label: '安静超过 45 秒' },
+        { id: 'other', label: '期间有声音' },
+        { id: 'unclear', label: '听不清' }
+      ];
+    }
+    return ['talk', 'cough', 'snore', 'env', 'unclear']
+      .filter(function (id) { return id !== item.kind; })
+      .map(function (id) { return { id: id, label: REASONS[id] }; });
+  }
+
+  function judgeInner(night, item, queueMode) {
+    const judged = getJudged(night, item.key);
+    if (judged) {
+      const ok = judged.v === 'right';
+      return '<div class="verdict ' + (ok ? 'ok' : 'bad') + '">' +
+        '<span class="v-icon">' + icon(ok ? 'check' : 'x', 16) + '</span>' +
+        '<span class="v-copy"><b>' + (ok ? '已标记：判对了' : '已标记：判错了') + '</b>' +
+        '<small>' + (ok ? '计为 1 条正确标签，用于校准分类器' : '实际标为：' + esc(REASONS[judged.label] || '未说明') + '，用于校准分类器') + '</small></span>' +
+        (queueMode ? '' : '<button class="linkbtn" type="button" id="esUndo">撤销</button>') +
+        '</div>';
+    }
+    const rs = reasonsFor(item);
+    return '<p class="judge-q">标签对吗？<small>听完再判；判对、判错都会成为校准标签，不影响原始录音。</small></p>' +
+      '<div class="judge-btns">' +
+      '<button class="btn judge-ok" type="button" data-judge="right">' + icon('check', 18) + '判对了</button>' +
+      '<button class="btn judge-no" type="button" data-judge="wrong">' + icon('x', 18) + '判错了</button>' +
+      '</div>' +
+      '<div class="judge-reasons" id="esReasons" hidden><p>实际上更像：</p><div class="chips">' +
+      rs.map(function (r) { return '<button class="chip" type="button" data-reason="' + r.id + '" aria-pressed="false">' + r.label + '</button>'; }).join('') +
+      '</div></div>';
+  }
+
+  const CRITERIA = {
+    snore: '判据：低频 &lt;500 Hz 占比 ≥45%、高频 &gt;2 kHz ≤45%、过零率低、频谱平坦度 ≤0.22。',
+    talk: '判据：1.5–20 秒、过零率 0.035–0.35、质心 400–4500 Hz、平坦度 ≥0.07。',
+    cough: '判据：≤0.9 秒的宽带爆发，高频占比 ≥50%、过零率 ≥0.25、平坦度 ≥0.15。',
+    gap: '鼾声结束后安静 8–45 秒，再出现下一次声音。只是“值得回听”的候选，不是呼吸暂停。'
+  };
+
+  function eventBodyHTML(night, item) {
+    const kind = item.kind;
+    const isGap = kind === 'gap';
+    const judged = getJudged(night, item.key);
+    let extra = '';
+    if (!isGap && item.merged > 0) extra += '由 ' + (item.merged + 1) + ' 个短事件合并成一段（间隔 ≤1.2 秒）。';
+    extra += CRITERIA[kind] || '';
+
+    let grid;
+    if (isGap) {
+      grid = '<div><span>安静时长</span><b>' + item.dur.toFixed(1) + ' 秒</b></div>' +
+        '<div><span>之后</span><b>' + (KIND_LABEL[item.after] || item.after) + '</b></div>' +
+        '<div><span>置信度</span><b>' + item.conf.toFixed(2) + '</b></div>' +
+        '<div><span>底噪余量</span><b>+' + item.margin_db.toFixed(1) + ' dB</b></div>';
+    } else {
+      grid = '<div><span>相对底噪</span><b>+' + item.rel_db.toFixed(1) + ' dB</b></div>' +
+        '<div><span>置信度</span><b>' + item.conf.toFixed(2) + '</b></div>' +
+        '<div><span>低频 LF</span><b>' + Math.round(item.lf * 100) + '%</b></div>' +
+        '<div><span>高频 HF</span><b>' + Math.round(item.hf * 100) + '%</b></div>';
+    }
+
+    return '<div class="es-head"><div><p class="kicker">' + wall(night, item.start) + ' · ' + night.reg.label + ' · ' + (isGap ? '疑似间隙' : '事件') + '</p>' +
+      '<h2 class="es-title"><span class="tag ' + kind + '"><i></i>' + KIND_LABEL[kind] + '</span><span class="dur">' + item.dur.toFixed(1) + ' 秒</span></h2></div>' +
+      '<button class="iconbtn iconbtn--sm" type="button" data-close-sheet aria-label="关闭">' + icon('x', 16) + '</button></div>' +
+      '<div class="es-player">' +
+      '<div class="wave" id="esWave" style="--p:0%" role="slider" aria-label="片段进度">' + waveHTML(item.key) + '</div>' +
+      '<div class="es-player-row">' +
+      '<button class="play-circle" id="esPlay" type="button" aria-label="播放">' + icon('play', 20) + '</button>' +
+      '<div class="es-times"><span id="esCur">0:00</span><span class="sep">/</span><span id="esDur">' + fmtSec(item.dur) + '</span></div>' +
+      '<span class="es-hint">片段 · 峰值已归一</span>' +
+      '</div></div>' +
+      '<div class="es-grid">' + grid + '</div>' +
+      '<p class="es-extra">' + extra + '</p>' +
+      '<div class="es-judge" id="esJudge">' + judgeInner(night, item, !!(es && es.queue)) + '</div>' +
+      '<div class="es-foot"><button class="linkbtn" type="button" id="esLocate">在整夜回放中定位' + icon('arrow-right', 13) + '</button>' +
+      '<span class="es-queue" id="esQueue"></span></div>';
+  }
+
+  function paintEsChrome() {
+    if (!es) return;
+    const q = $('#esQueue');
+    if (q) q.textContent = es.queue ? '第 ' + (es.qi + 1) + ' / ' + es.queue.length + ' 段' : '';
+  }
+
+  function paintEsPlayer() {
+    if (!es || !es.playback) return;
+    const p = es.playback;
+    const f = p.d ? clamp(p.t / p.d, 0, 1) : 0;
+    const wave = $('#esWave');
+    if (wave) wave.style.setProperty('--p', (f * 100).toFixed(1) + '%');
+    const cur = $('#esCur');
+    if (cur) cur.textContent = fmtSec(p.t);
+    const dur = $('#esDur');
+    if (dur) dur.textContent = fmtSec(p.d || es.item.dur);
+    const btn = $('#esPlay');
+    if (btn) {
+      btn.innerHTML = icon(p.playing ? 'pause' : 'play', 20);
+      btn.setAttribute('aria-label', p.playing ? '暂停' : '播放');
+    }
+  }
+
+  function playEsClip(night, item) {
+    es.playback = { t: 0, d: item.dur, playing: false };
+    paintEsPlayer();
+    Clip.play({ clip: item.clip, dur: item.dur }, {
+      volume: 1,
+      onTick: function (t, d) {
+        if (!es || es.key !== item.key) return;
+        es.playback.t = t; es.playback.d = d; paintEsPlayer();
+      },
+      onState: function (p) {
+        if (!es || es.key !== item.key) return;
+        es.playback.playing = p; paintEsPlayer();
+      },
+      onEnd: function () {
+        if (!es || es.key !== item.key) return;
+        es.playback.playing = false;
+        es.playback.t = es.playback.d;
+        paintEsPlayer();
+      }
+    });
+  }
+
+  function esOnClose() {
+    if (es && es.timer) { clearTimeout(es.timer); es.timer = null; }
+    Clip.stop();
+    const nid = es && es.nightId;
+    es = null;
+    const n = (nid && nightById(nid)) || activeNight();
+    refreshReportAudit(n);
+  }
+
+  function openEventSheet(night, key, opts) {
+    opts = opts || {};
+    const item = night.byKey[key];
+    if (!item) return;
+    const wasOpen = sheetLayer.classList.contains('open') && (sheetCtx.name === 'event' || sheetCtx.name === 'done');
+    /* pause any background playback from 回放 so only one clip plays at a time */
+    if (!wasOpen && L.playing) {
+      if (L.mode === 'chain') { Clip.pause(); L.pausedMid = true; }
+      else { stopTime(); L.overlayKey = null; }
+      L.playing = false;
+      paintListen();
+    }
+    es = {
+      nightId: night.id, key: key, item: item,
+      queue: opts.queue || null,
+      qi: opts.qi != null ? opts.qi : (opts.queue ? opts.queue.indexOf(key) : -1),
+      timer: null, playback: null
+    };
+    if (!wasOpen) {
+      openSheet('event', '<div class="sheet-grab"><i></i></div><div class="sheet-body" id="esBody"></div>', esOnClose);
+    } else {
+      sheetCtx.name = 'event';
+    }
+    const body = $('#esBody');
+    body.innerHTML = eventBodyHTML(night, item);
+    mountIcons(body);
+    body.scrollTop = 0;
+    paintEsChrome();
+    playEsClip(night, item);
+  }
+
+  function doneInner(night) {
+    const a = auditStats(night);
+    const msg = a.pending > 0
+      ? '还有 ' + a.pending + ' 段没听完，可以关掉弹层后再回来继续。'
+      : (a.wrong ? '判错的段落已记下实际类型，后续会用来校准分类器。' : '全部判对。再攒一些“判错”的样本会更有用。');
+    return '<div class="done-ring">' + icon('check', 34) + '</div>' +
+      '<h2>' + (a.pending === 0 ? a.total + ' 段全部核验完' : '已核验 ' + a.done + ' / ' + a.total) + '</h2>' +
+      '<p>' + msg + '</p>' +
+      '<div class="done-stats"><div><b>' + a.right + '</b><span>判对</span></div>' +
+      '<div><b>' + a.wrong + '</b><span>判错</span></div>' +
+      '<div><b>' + a.pending + '</b><span>待核验</span></div></div>' +
+      '<button class="btn btn--primary btn--xl" type="button" data-close-sheet>完成</button>';
+  }
+
+  function openDoneSheet(night) {
+    Clip.stop();
+    if (es && es.timer) clearTimeout(es.timer);
+    es = { nightId: night.id, key: null, item: null, queue: null, qi: -1, timer: null, playback: null };
+    openSheet('done', '<div class="sheet-grab"><i></i></div><div class="sheet-body"><div class="es-done">' + doneInner(night) + '</div></div>', esOnClose);
+  }
+
+  function showQueueDone(night) {
+    Clip.stop();
+    const body = $('#esBody');
+    if (!body) { openDoneSheet(night); return; }
+    if (es) { es.timer = null; es.queue = null; es.key = null; es.playback = null; }
+    body.innerHTML = '<div class="es-done">' + doneInner(night) + '</div>';
+    mountIcons(body);
+    body.scrollTop = 0;
+    sheetCtx.name = 'done';
+    toast('核验完成');
+  }
+
+  function openVerifyQueue(night) {
+    const q = night.auditSorted.map(function (e) { return e.key; });
+    let idx = -1;
+    for (let i = 0; i < q.length; i++) { if (!getJudged(night, q[i])) { idx = i; break; } }
+    if (idx === -1) { openDoneSheet(night); return; }
+    openEventSheet(night, q[idx], { queue: q, qi: idx });
+  }
+
+  function markCurrent(v, label) {
+    if (!es || !es.key) return;
+    const night = nightById(es.nightId);
+    if (!store.audit[night.id]) store.audit[night.id] = {};
+    store.audit[night.id][es.key] = v === 'right' ? { v: 'right' } : { v: 'wrong', label: label };
+    saveAudit();
+    refreshReportAudit(night);
+    const j = $('#esJudge');
+    if (j) { j.innerHTML = judgeInner(night, es.item, !!es.queue); mountIcons(j); }
+    if (es.queue) {
+      const key = es.key;
+      es.timer = setTimeout(function () {
+        if (!es || es.key !== key) return;
+        advanceQueue(night);
+      }, 620);
+    } else {
+      toast(v === 'right' ? '已记录：判对了' : '已记录：' + REASONS[label]);
+    }
+  }
+
+  function advanceQueue(night) {
+    if (!es || !es.queue) return;
+    const q = es.queue;
+    let next = -1;
+    for (let k = 1; k <= q.length; k++) {
+      const idx = (es.qi + k) % q.length;
+      if (!getJudged(night, q[idx])) { next = idx; break; }
+    }
+    if (next === -1) { showQueueDone(night); return; }
+    openEventSheet(night, q[next], { queue: q, qi: next });
+  }
+
+  function toggleEsPlay() {
+    if (!es || !es.playback) return;
+    const p = es.playback;
+    if (p.playing) { Clip.pause(); return; }
+    if (p.t >= p.d - 0.05 || !Clip.hasSession()) {
+      playEsClip(nightById(es.nightId), es.item);
+    } else {
+      p.playing = true;
+      paintEsPlayer();
+      Clip.resume();
+    }
+  }
+
+  function undoSingle() {
+    if (!es || !es.key) return;
+    const night = nightById(es.nightId);
+    if (store.audit[night.id]) delete store.audit[night.id][es.key];
+    saveAudit();
+    refreshReportAudit(night);
+    const j = $('#esJudge');
+    if (j) { j.innerHTML = judgeInner(night, es.item, false); mountIcons(j); }
+    toast('已撤销标记');
+  }
+
+  function locateFromSheet() {
+    if (!es || !es.item) return;
+    const n = nightById(es.nightId);
+    const item = es.item;
+    const key = item.key;
+    closeSheet();
+    const cue = cueList(n).find(function (c) { return c.key === key; });
+    L.mode = 'chain';
+    stopTime();
+    Clip.stop();
+    L.playing = false; L.pausedMid = false; L.overlayKey = null;
+    go('listen', { night: n.id, from: Math.round(item.start) });
+    /* playCue is triggered by route; fall back if hash did not change */
+    if (cue && location.hash.indexOf('#/listen') === 0 && L.currentKey !== cue.key) {
+      setTimeout(function () { if (!L.playing && L.mode === 'chain' && !L.currentKey) playCue(cue); }, 0);
+    }
+  }
+
+  /* ---------- nights / jump / method sheets ---------- */
+
+  function openNightsSheet() {
+    const cur = store.nightId;
+    let rows = '';
+    NIGHTS.forEach(function (n) {
+      const st = n.stats;
+      rows += '<button class="night-row' + (n.id === cur ? ' is-active' : '') + '" type="button" data-night="' + n.id + '">' +
+        '<span class="n-radio">' + icon('check', 13) + '</span>' +
+        '<span class="n-main"><span class="n-top"><b>' + n.reg.label + '</b><span>' + n.reg.date + '</span></span>' +
+        '<span class="n-sub">' + n.reg.plan + ' · ' + humanDur(n.reg.duration) + ' · 间隙 ' + st.gaps + ' · 梦话 ' + st.talkEpisodes + '</span></span>' +
+        '<span class="n-pct"><b>' + st.snorePct.toFixed(1) + '%</b><span>鼾声占比</span></span></button>';
+    });
+    openSheet('nights',
+      '<div class="sheet-grab"><i></i></div><div class="sheet-body">' +
+      '<div class="sheet-title-row"><h2>夜晚</h2>' +
+      '<button class="iconbtn iconbtn--sm" type="button" data-close-sheet aria-label="关闭">' + icon('x', 16) + '</button></div>' +
+      '<p class="sheet-lede">报告与回放会跟随所选夜晚切换。第 3 夜是最近一晚。</p>' + rows +
+      '<p class="set-note" style="margin-top:4px">三晚用同一套位置：第 1 晚适应，第 2 晚基线，第 3 晚侧卧复测。换了侧卧或枕头之后，不要直接对比“相对底噪”。</p>' +
+      '</div>', null);
+  }
+
+  function openMethodSheet() {
+    const judge = [
+      '<b>事件触发</b>：局部底噪 + 8 dB，绝对下限 −72 dBFS；0.4 秒内的间隙合并。底噪按 10 秒窗的 10 分位取，每分钟平滑。',
+      '<b>鼾声</b>：低频 &lt;500 Hz 占比 ≥45%，高频 &gt;2 kHz ≤45%，过零率低，频谱平坦度 ≤0.22。',
+      '<b>梦话</b>：1.5–20 秒，过零率 0.035–0.35，质心 400–4500 Hz，平坦度 ≥0.07。',
+      '<b>咳嗽 / 短促声</b>：≤0.9 秒的宽带爆发，高频占比 ≥50%、过零率 ≥0.25、平坦度 ≥0.15。',
+      '<b>合并成段</b>：同类型、间隔 ≤1.2 秒的事件算一次；表里的“段”是合并后的数，原始事件仍在 events.csv。'
+    ];
+    const read = [
+      '<b>置信度</b>：判定规则里最贴近门槛的一项的余量，按该特征的尺度归一。0 = 刚好压线，1 = 离门槛很远。低置信度优先回听。',
+      '<b>相对底噪</b>：事件响度减去当晚局部底噪，不是绝对音量；换房间、换摆位后不可直接比较这个数。',
+      '<b>片段增益</b>：clips 已把峰值归一到 −3 dBFS，只为人耳听清；报告里的数值仍是原始测量值。',
+      '<b>不是诊断</b>：没有血氧就无法区分低通气与安静；床伴的鼾声也会被算进来。'
+    ];
+    openSheet('method',
+      '<div class="sheet-grab"><i></i></div><div class="sheet-body">' +
+      '<div class="sheet-title-row"><h2>判定规则与口径</h2>' +
+      '<button class="iconbtn iconbtn--sm" type="button" data-close-sheet aria-label="关闭">' + icon('x', 16) + '</button></div>' +
+      '<p class="sheet-lede">所有阈值都在 config.py，可用 --config 覆盖；换参数不改变原始录音。</p>' +
+      '<div class="method-sec"><h3>怎么判定</h3><ul>' + judge.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></div>' +
+      '<div class="method-sec"><h3>怎么读</h3><ul>' + read.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></div>' +
+      '<div class="disclaimer-box"><strong>如果出现憋醒、白天嗜睡、晨起头痛，或床伴看到呼吸停顿</strong>，直接做 HSAT / PSG，把这份报告和 clips 带给医生。这个工具的价值是让就诊时有证据。</div>' +
+      '</div>', null);
+  }
+
+  /* ============================================================
+     7. 回放 — skip-silence chain & timeline modes
+     ============================================================ */
+
+  const L = {
+    mode: 'chain', offset: 0, playing: false, pausedMid: false,
+    gain: 24, autoNext: true, currentKey: null, overlayKey: null,
+    timeTimer: null, lastTick: 0, el: null, trackGeom: null,
+    nearSig: '', explainSig: '', nightId: null
+  };
+  let listenDirty = true;
+  let jumpHour = null;
+
+  function cueList(night) {
+    if (!night._cues) {
+      night._cues = night.events.map(function (e) {
+        return { key: e.key, start: e.start, dur: e.dur, kind: e.kind, clip: e.clip, item: e };
+      }).concat(night.gaps.map(function (g) {
+        return { key: g.key, start: g.start, dur: g.dur, kind: 'gap', clip: g.clip, item: g };
+      })).sort(function (a, b) { return a.start - b.start; });
+    }
+    return night._cues;
+  }
+
+  function gainToVol(g) { return g === 0 ? 0.28 : clamp(0.42 + g / 48, 0, 1); }
+
+  function stopTime() {
+    if (L.timeTimer) { clearInterval(L.timeTimer); L.timeTimer = null; }
+  }
+
+  function listenHTML(night) {
+    const cues = cueList(night);
+    return '<header class="top-head"><div><p class="eyebrow">PLAYBACK</p><h1 class="v-title">回放</h1></div>' +
+      '<button class="pill-btn" id="nightSwitchL" type="button" aria-label="切换夜晚">' +
+      '<span data-icon="calendar" data-icon-size="15"></span>' + night.reg.label +
+      '<span data-icon="chevron-down" data-icon-size="14"></span></button></header>' +
+      '<p class="report-meta">' + night.reg.date + ' · ' + night.reg.startClock + ' – ' + night.reg.endClock + ' · ' +
+      humanDur(night.reg.duration) + ' · 共 ' + night.parts + ' 段</p>' +
+      '<section class="card deck-card" aria-label="播放控制">' +
+      '<div class="deck-clock-row"><span class="deck-clock" id="dkClock">' + wall(night, 0) + '</span>' +
+      '<span class="deck-meta"><span><b id="dkPart">第 1 段</b> / 共 ' + night.parts + ' 段</span>' +
+      '<span id="dkElapsed">已播 0:00 / ' + span(night.reg.duration) + '</span></span></div>' +
+      '<div class="track-host" id="trackHost" role="slider" aria-label="整夜播放位置" tabindex="0"></div>' +
+      '<div class="track-legend"><span><i style="background:var(--snore)"></i>鼾声</span>' +
+      '<span><i style="background:var(--gap);opacity:.6"></i>间隙</span>' +
+      '<span><i style="background:var(--talk)"></i>梦话</span>' +
+      '<span><i style="background:var(--cough)"></i>咳嗽</span>' +
+      '<span style="margin-left:auto" id="dkState">已暂停</span></div>' +
+      '<div class="mode-row"><div class="seg seg--mode" id="modeSeg" role="tablist" aria-label="回放方式">' +
+      '<button type="button" role="tab" data-mode="chain" aria-selected="true">跳过安静</button>' +
+      '<button type="button" role="tab" data-mode="time" aria-selected="false">按时间</button></div></div>' +
+      '<p class="mode-explain" id="modeExplain"></p>' +
+      '<div class="transport">' +
+      '<button class="btn btn--outline side-btn" id="prevCue" type="button">' + icon('prev', 15) + '上一事件</button>' +
+      '<button class="play-big" id="playBtn" type="button" aria-label="播放">' + icon('play', 26) + '</button>' +
+      '<button class="btn btn--outline side-btn" id="nextCue" type="button">下一事件' + icon('next', 15) + '</button>' +
+      '</div>' +
+      '<div class="gain-row"><span class="gain-label">GAIN</span><div class="seg seg--mono seg--gain" id="gainSeg" role="group" aria-label="回放增益">' +
+      [0, 12, 18, 24, 30].map(function (g) {
+        return '<button type="button" data-gain="' + g + '" aria-pressed="' + (g === L.gain) + '">' + (g === 0 ? '0' : '+' + g) + '</button>';
+      }).join('') + '</div></div>' +
+      '<div class="auto-row"><label><input type="checkbox" class="switch" id="autoNext"' + (L.autoNext ? ' checked' : '') +
+      ' aria-label="自动连播下一段"><span>自动接下一段（共 ' + cues.length + ' 处声音与间隙）</span></label></div>' +
+      '</section>' +
+      '<div class="near-head"><h2>这一刻附近</h2>' +
+      '<button class="linkbtn" id="jumpBtn" type="button">按时间跳转' + icon('chevron-right', 13) + '</button></div>' +
+      '<div class="near-list" id="nearList"></div>' +
+      '<p class="fineprint">原型用示例片段模拟回放：跳过安静模式按片段连播；按时间模式为时间轴模拟，经过事件时播放示例片段。正式版由 NAS 按 Range 推流，增益在服务端做 16-bit 限幅，不落地副本。</p>';
+  }
+
+  function cacheListenEls() {
+    L.el = {
+      clock: $('#dkClock'), part: $('#dkPart'), elapsed: $('#dkElapsed'), state: $('#dkState'),
+      playBtn: $('#playBtn'), explain: $('#modeExplain'), near: $('#nearList'),
+      auto: $('#autoNext'), modeBtns: $$('#modeSeg button'), gainBtns: $$('#gainSeg button')
+    };
+  }
+
+  function buildListen() {
+    const night = activeNight();
+    listenDirty = false;
+    stopTime(); Clip.stop();
+    L.playing = false; L.pausedMid = false; L.overlayKey = null; L.currentKey = null;
+    L.offset = 0; L.el = null; L.trackGeom = null; L.nearSig = ''; L.explainSig = '';
+    L.nightId = night.id;
+
+    const host = $('#listenScroll');
+    host.innerHTML = listenHTML(night);
+    mountIcons(host);
+    cacheListenEls();
+    drawTrack(night);
+    paintListen();
+    host.scrollTop = 0;
+  }
+
+  function paintPlayhead() {
+    const g = L.trackGeom;
+    if (!g || !g.head) return;
+    const night = activeNight();
+    const x = clamp(L.offset / g.D, 0, 1) * g.W;
+    g.head.setAttribute('transform', 'translate(' + x.toFixed(1) + ',0)');
+    const host = $('#trackHost');
+    if (host) host.setAttribute('aria-valuenow', Math.round(L.offset));
+    void night;
+  }
+
+  function paintExplain(night) {
+    if (!L.el) return;
+    let html;
+    if (L.mode === 'chain') {
+      const quietPct = Math.round(100 - night.stats.cueShare * 100);
+      const cues = cueList(night);
+      html = '只放有声音或有嫌疑的片段，跳过约 <b>' + quietPct + '%</b> 的安静；共 ' + cues.length + ' 段，播完自动接下一段。';
+    } else {
+      const cues = cueList(night);
+      const next = cues.find(function (c) { return c.start > L.offset + 0.4; });
+      if (next) {
+        const delta = Math.max(0, next.start - L.offset);
+        html = '按真实时间走（1 倍速）。下一处声音 <b>' + wall(night, next.start, false) + '</b>，' +
+          (delta < 1 ? '就在此刻' : humanShort(delta) + '后') + '；想跳过安静就切回“跳过安静”。';
+      } else {
+        html = '按真实时间走（1 倍速）。后面没有更多声音了。';
+      }
+    }
+    if (html !== L.explainSig) {
+      L.explainSig = html;
+      L.el.explain.innerHTML = html;
+    }
+  }
+
+  function renderNear(night) {
+    if (!L.el) return;
+    const cues = cueList(night);
+    if (!cues.length) { L.el.near.innerHTML = ''; return; }
+    let idx = 0, best = Infinity;
+    for (let i = 0; i < cues.length; i++) {
+      const c = cues[i];
+      const inside = L.offset >= c.start && L.offset <= c.start + Math.max(c.dur, 0.2);
+      const d = inside ? 0 : Math.abs(c.start - L.offset);
+      if (d < best) { best = d; idx = i; }
+    }
+    const from = Math.max(0, idx - 2);
+    const to = Math.min(cues.length, idx + 3);
+    const activeKey = L.mode === 'chain' ? L.currentKey : L.overlayKey;
+    const sig = night.id + '|' + from + ':' + to + '|' + activeKey + '|' + (L.playing ? 1 : 0);
+    if (sig === L.nearSig) return;
+    L.nearSig = sig;
+    let html = '';
+    for (let i = from; i < to; i++) {
+      const c = cues[i];
+      const active = c.key === activeKey;
+      const meta = c.kind === 'gap' ? '安静 ' + c.dur.toFixed(1) + ' 秒' : c.dur.toFixed(1) + ' 秒';
+      const st = (active && L.playing)
+        ? '<span class="bars" aria-label="播放中"><i></i><i></i><i></i><i></i></span>'
+        : icon('play', 15);
+      html += '<button class="near-item' + (active ? ' is-active' : '') + '" type="button" data-cue="' + c.key + '">' +
+        '<span class="ev-time">' + wall(night, c.start, false) + '</span>' +
+        '<span class="near-info"><span class="tag ' + c.kind + '"><i></i>' + KIND_LABEL[c.kind] + '</span>' +
+        '<span class="near-dur">' + meta + '</span></span>' +
+        '<span class="near-state">' + st + '</span></button>';
+    }
+    L.el.near.innerHTML = html;
+  }
+
+  function paintListen() {
+    const night = activeNight();
+    const el = L.el;
+    if (!el || L.nightId !== night.id) return;
+    const D = night.reg.duration;
+    el.clock.textContent = wall(night, L.offset, true);
+    const part = Math.min(night.parts, Math.floor(L.offset / 300) + 1);
+    el.part.textContent = '第 ' + part + ' 段';
+    el.elapsed.textContent = '已播 ' + span(L.offset) + ' / ' + span(D);
+    el.state.textContent = L.playing ? '播放中' : (L.offset >= D - 0.4 ? '已结束' : '已暂停');
+    el.playBtn.innerHTML = icon(L.playing ? 'pause' : 'play', 26);
+    el.playBtn.setAttribute('aria-label', L.playing ? '暂停' : '播放');
+    el.modeBtns.forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.mode === L.mode)); });
+    paintPlayhead();
+    paintExplain(night);
+    renderNear(night);
+  }
+
+  function drawTrack(night) {
+    const host = $('#trackHost');
+    if (!host) return;
+    const W = Math.max(260, host.clientWidth || 326);
+    const H = 96, BASE = 46, AXIS = 52, TALK = 58, COUGH = 68, LABELS = 90;
+    const D = night.reg.duration;
+    const scale = W / D;
+    const bins = night.density, n = bins.length, bw = W / n;
+
+    let out = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" aria-hidden="true">';
+    out += '<rect x="0" y="0" width="' + W + '" height="' + AXIS + '" fill="currentColor" opacity=".025" rx="4"/>';
+    for (let s = 300; s < D; s += 300) {
+      const x = s * scale;
+      out += '<line x1="' + x.toFixed(1) + '" y1="' + (AXIS - 5) + '" x2="' + x.toFixed(1) + '" y2="' + AXIS + '" stroke="var(--line-2)" stroke-width="1" opacity=".28"/>';
+    }
+    for (let i = 0; i < n; i++) {
+      const sec = bins[i];
+      if (sec <= 0) continue;
+      const h = Math.max(1.3, (BASE - 2) * Math.min(1, sec / 55));
+      out += '<rect x="' + (W * i / n).toFixed(2) + '" y="' + (BASE - h).toFixed(1) + '" width="' +
+        Math.max(1, bw + 0.3).toFixed(2) + '" height="' + h.toFixed(1) + '" fill="var(--snore)" opacity="' +
+        (0.3 + 0.7 * Math.min(1, sec / 42)).toFixed(2) + '"/>';
+    }
+    night.gaps.forEach(function (g) {
+      const x0 = g.start * scale, x1 = (g.start + g.dur) * scale;
+      out += '<rect x="' + x0.toFixed(1) + '" y="0" width="' + Math.max(1.6, x1 - x0).toFixed(1) + '" height="' + AXIS + '" fill="var(--gap)" opacity=".15"/>';
+    });
+    out += '<line x1="0" y1="' + (TALK + 5) + '" x2="' + W + '" y2="' + (TALK + 5) + '" stroke="var(--line-2)" stroke-width="1" opacity=".28"/>';
+    out += '<line x1="0" y1="' + (COUGH + 5) + '" x2="' + W + '" y2="' + (COUGH + 5) + '" stroke="var(--line-2)" stroke-width="1" opacity=".28"/>';
+    night.events.forEach(function (e) {
+      if (e.kind !== 'talk' && e.kind !== 'cough') return;
+      const x = e.start * scale;
+      const y = e.kind === 'talk' ? TALK : COUGH;
+      out += '<rect x="' + x.toFixed(1) + '" y="' + y + '" width="' + Math.max(2, e.dur * scale).toFixed(1) +
+        '" height="5" rx="1" fill="var(--' + e.kind + ')" opacity=".9"/>';
+    });
+    out += '<line x1="0" y1="' + AXIS + '" x2="' + W + '" y2="' + AXIS + '" stroke="var(--line-2)" stroke-width="1"/>';
+    const startAbs = night.reg.startSec;
+    const first = Math.ceil((startAbs + 1800) / 7200) * 7200;
+    for (let abs = first; abs < startAbs + D - 600; abs += 7200) {
+      const tt = abs - startAbs;
+      const x = tt * scale;
+      out += '<line x1="' + x.toFixed(1) + '" y1="4" x2="' + x.toFixed(1) + '" y2="' + AXIS + '" stroke="var(--line-2)" stroke-width="1" opacity=".45" stroke-dasharray="2 3"/>';
+      out += '<text x="' + x.toFixed(1) + '" y="' + LABELS + '" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" fill="var(--faint)">' + wall(night, tt, false) + '</text>';
+    }
+    out += '<g id="tkHead"><line x1="0" y1="0" x2="0" y2="' + AXIS + '" stroke="var(--accent)" stroke-width="1.6" opacity=".95"/>' +
+      '<circle cx="0" cy="1.5" r="3.2" fill="var(--accent)"/></g>';
+    out += '</svg>';
+    host.innerHTML = out;
+    L.trackGeom = { W: W, D: D, head: host.querySelector('#tkHead') };
+    bindTrackScrub(night);
+    paintPlayhead();
+  }
+
+  function bindTrackScrub(night) {
+    const host = $('#trackHost');
+    if (!host) return;
+    const svg = host.querySelector('svg');
+    if (!svg) return;
+    let dragging = false;
+    function apply(e) {
+      const r = svg.getBoundingClientRect();
+      const f = clamp((e.clientX - r.left) / r.width, 0, 1);
+      scrubTo(f * night.reg.duration);
+    }
+    svg.addEventListener('pointerdown', function (e) {
+      dragging = true;
+      try { svg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      apply(e);
+      e.preventDefault();
+    });
+    svg.addEventListener('pointermove', function (e) { if (dragging) apply(e); });
+    ['pointerup', 'pointercancel'].forEach(function (ev) {
+      svg.addEventListener(ev, function () { dragging = false; });
+    });
+  }
+
+  /* ---------- playback actions ---------- */
+
+  function playOverlay(cue) {
+    L.overlayKey = cue.key;
+    Clip.play({ clip: cue.clip, dur: cue.dur }, {
+      volume: gainToVol(L.gain),
+      onEnd: function () {
+        if (L.overlayKey === cue.key) { L.overlayKey = null; paintListen(); }
+      }
+    });
+  }
+
+  function playCue(cue) {
+    const night = activeNight();
+    stopTime();
+    L.mode = 'chain';
+    L.playing = true;
+    L.pausedMid = false;
+    L.currentKey = cue.key;
+    L.overlayKey = null;
+    L.offset = cue.start;
+    L.nearSig = '';
+    paintListen();
+    Clip.play({ clip: cue.clip, dur: cue.dur }, {
+      volume: gainToVol(L.gain),
+      onTick: function (t, d) {
+        if (L.mode !== 'chain' || L.currentKey !== cue.key) return;
+        L.offset = cue.start + (d > 0 ? clamp(t / d, 0, 1) : 0) * cue.dur;
+        paintListen();
+      },
+      onState: function (p) {
+        if (L.mode !== 'chain' || L.currentKey !== cue.key) return;
+        L.playing = p;
+        paintListen();
+      },
+      onEnd: function () {
+        if (L.mode !== 'chain' || L.currentKey !== cue.key) return;
+        L.playing = false;
+        L.offset = cue.start + cue.dur;
+        if (L.autoNext) {
+          const cues = cueList(night);
+          const i = cues.findIndex(function (c) { return c.key === cue.key; });
+          if (i >= 0 && i < cues.length - 1) { playCue(cues[i + 1]); return; }
+          paintListen();
+          toast('已听完最后一处声音');
+        } else {
+          paintListen();
+        }
+      }
+    });
+  }
+
+  function startTimePlay() {
+    stopTime();
+    L.mode = 'time';
+    L.playing = true;
+    L.pausedMid = false;
+    L.currentKey = null;
+    L.lastTick = performance.now();
+    L.timeTimer = setInterval(timeStep, 200);
+    paintListen();
+  }
+
+  function timeStep() {
+    const night = activeNight();
+    const D = night.reg.duration;
+    if (!L.playing || L.mode !== 'time') { stopTime(); return; }
+    const now = performance.now();
+    const dt = Math.min(1.2, (now - L.lastTick) / 1000);
+    L.lastTick = now;
+    const prev = L.offset;
+    const next = Math.min(D, prev + dt);
+    L.offset = next;
+    const crossed = night.events.find(function (e) {
+      return e.start > prev - 0.05 && e.start <= next && e.start + e.dur > prev - 0.05;
+    });
+    if (crossed) playOverlay({ key: crossed.key, start: crossed.start, dur: crossed.dur, kind: crossed.kind, clip: crossed.clip });
+    paintListen();
+    if (next >= D) {
+      stopTime();
+      L.playing = false;
+      L.overlayKey = null;
+      Clip.stop();
+      paintListen();
+      toast('已到录音结尾');
+    }
+  }
+
+  function togglePlay() {
+    const night = activeNight();
+    if (L.mode === 'chain') {
+      if (L.playing) { Clip.pause(); L.pausedMid = true; L.playing = false; paintListen(); return; }
+      if (L.pausedMid && L.currentKey) {
+        L.pausedMid = false;
+        L.playing = true;
+        paintListen();
+        Clip.resume();
+        return;
+      }
+      const cues = cueList(night);
+      let cue = L.currentKey ? cues.find(function (c) { return c.key === L.currentKey; }) : null;
+      if (!cue) cue = cues.find(function (c) { return c.start + c.dur >= L.offset; }) || cues[0];
+      if (cue) playCue(cue);
+      return;
+    }
+    if (L.playing) {
+      stopTime();
+      L.playing = false;
+      L.overlayKey = null;
+      Clip.pause();
+      paintListen();
+    } else {
+      if (L.offset >= night.reg.duration - 0.5) L.offset = 0;
+      startTimePlay();
+    }
+  }
+
+  function stepCue(dir) {
+    const night = activeNight();
+    const cues = cueList(night);
+    if (!cues.length) return;
+    if (L.mode === 'chain') {
+      let target;
+      if (L.currentKey) {
+        const i = cues.findIndex(function (c) { return c.key === L.currentKey; });
+        target = i + dir;
+      } else {
+        const i = cues.findIndex(function (c) { return c.start + c.dur > L.offset; });
+        target = dir > 0 ? (i < 0 ? cues.length - 1 : i) : ((i < 0 ? cues.length : i) - 1);
+      }
+      if (target < 0 || target >= cues.length) {
+        toast(dir > 0 ? '已经是最后一处声音' : '已经是第一处声音');
+        return;
+      }
+      playCue(cues[target]);
+      return;
+    }
+    let idx = -1;
+    if (dir > 0) {
+      idx = cues.findIndex(function (c) { return c.start > L.offset + 0.4; });
+    } else {
+      for (let i = cues.length - 1; i >= 0; i--) {
+        if (cues[i].start < L.offset - 0.4) { idx = i; break; }
+      }
+    }
+    if (idx < 0) {
+      toast(dir > 0 ? '后面没有更多声音了' : '前面没有更早的声音了');
+      return;
+    }
+    const cue = cues[idx];
+    Clip.stop();
+    L.overlayKey = null;
+    L.currentKey = null;
+    L.offset = cue.start;
+    if (L.playing) L.lastTick = performance.now();
+    playOverlay(cue);
+    paintListen();
+  }
+
+  function setMode(mode) {
+    if (mode === L.mode) return;
+    const wasPlaying = L.playing;
+    stopTime();
+    Clip.stop();
+    L.playing = false;
+    L.pausedMid = false;
+    L.overlayKey = null;
+    L.mode = mode;
+    L.nearSig = '';
+    if (mode === 'chain') {
+      const cues = cueList(activeNight());
+      const cur = cues.find(function (c) { return c.start + c.dur > L.offset + 0.2; }) || cues[cues.length - 1];
+      L.currentKey = cur ? cur.key : null;
+      if (cur) L.offset = cur.start;
+      paintListen();
+      if (wasPlaying && cur) playCue(cur);
+    } else {
+      L.currentKey = null;
+      paintListen();
+      if (wasPlaying) startTimePlay();
+    }
+  }
+
+  function setGain(g) {
+    L.gain = g;
+    if (L.el) {
+      L.el.gainBtns.forEach(function (b) {
+        b.setAttribute('aria-pressed', String(parseInt(b.dataset.gain, 10) === g));
+      });
+    }
+    Clip.setVolume(gainToVol(g));
+  }
+
+  /* scrub from the track finger (continuous drag) */
+  function scrubTo(t) {
+    const night = activeNight();
+    const D = night.reg.duration;
+    t = clamp(t, 0, D);
+    if (L.mode === 'chain') {
+      Clip.stop();
+      stopTime();
+      L.mode = 'time';
+      L.currentKey = null;
+      L.pausedMid = false;
+      L.overlayKey = null;
+      L.playing = false;
+      L.nearSig = '';
+    }
+    if (L.mode === 'time') {
+      Clip.stop();
+      L.overlayKey = null;
+      L.offset = t;
+      if (L.playing) L.lastTick = performance.now();
+      paintListen();
+    }
+  }
+
+  /* discrete jump: pause & land at a wall-clock time in time mode */
+  function jumpToTime(t, opts) {
+    const night = activeNight();
+    const D = night.reg.duration;
+    opts = opts || {};
+    t = clamp(t, 0, D);
+    stopTime();
+    Clip.stop();
+    L.pausedMid = false;
+    L.overlayKey = null;
+    L.currentKey = null;
+    L.mode = 'time';
+    L.offset = t;
+    L.nearSig = '';
+    if (opts.play) startTimePlay();
+    else { L.playing = false; paintListen(); }
+  }
+
+  /* ---------- jump sheet ---------- */
+
+  function hoursOf(night) {
+    const groups = [];
+    night.partList.forEach(function (p) {
+      const h = wall(night, p.start, false).slice(0, 2);
+      let g = groups[groups.length - 1];
+      if (!g || g.h !== h) { g = { h: h, parts: [] }; groups.push(g); }
+      g.parts.push(p);
+    });
+    return groups;
+  }
+
+  function openJumpSheet() {
+    const night = activeNight();
+    jumpHour = wall(night, L.offset, false).slice(0, 2);
+    openSheet('jump',
+      '<div class="sheet-grab"><i></i></div><div class="sheet-body" id="jumpBody"></div>', null);
+    renderJumpSheet();
+  }
+
+  function renderJumpSheet() {
+    const body = $('#jumpBody');
+    if (!body) return;
+    const night = activeNight();
+    const groups = hoursOf(night);
+    const curHour = wall(night, L.offset, false).slice(0, 2);
+    if (!groups.some(function (g) { return g.h === jumpHour; })) jumpHour = curHour;
+    body.innerHTML = '<div class="sheet-title-row"><h2>按时间跳转</h2>' +
+      '<button class="iconbtn iconbtn--sm" type="button" data-close-sheet aria-label="关闭">' + icon('x', 16) + '</button></div>' +
+      '<p class="sheet-lede">先选小时，再选 5 分钟分段。带小圆点的分段里有声音或间隙。</p>' +
+      '<div class="hour-chips" role="group" aria-label="小时">' +
+      groups.map(function (g) {
+        return '<button class="hour-chip" type="button" data-hour="' + g.h + '" aria-pressed="' + (g.h === jumpHour) + '">' + g.h + ' 点</button>';
+      }).join('') + '</div>' +
+      '<div class="part-grid" id="partGrid"></div>';
+    mountIcons(body);
+    renderJumpParts();
+  }
+
+  function renderJumpParts() {
+    const night = activeNight();
+    const grid = $('#partGrid');
+    if (!grid) return;
+    const groups = hoursOf(night);
+    const g = groups.find(function (x) { return x.h === jumpHour; }) || groups[0];
+    const cues = cueList(night);
+    grid.innerHTML = g.parts.map(function (p) {
+      let hasEv = false, hasGap = false;
+      cues.forEach(function (c) {
+        if (c.start < p.end && c.start + c.dur > p.start) {
+          if (c.kind === 'gap') hasGap = true; else hasEv = true;
+        }
+      });
+      const marks = [];
+      if (hasEv) marks.push('var(--snore)');
+      if (hasGap) marks.push('var(--gap)');
+      const isNow = L.offset >= p.start && L.offset < p.end;
+      return '<button class="part-btn' + (isNow ? ' is-now' : '') + '" type="button" data-start="' + p.start + '">' +
+        wall(night, p.start, false) +
+        '<span class="marks">' + marks.map(function (c) { return '<i style="background:' + c + '"></i>'; }).join('') + '</span></button>';
+    }).join('');
+    $$('.hour-chip', sheetLayer).forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-hour') === jumpHour));
+    });
+  }
+
+  function bindListen() {
+    const sc = $('#listenScroll');
+    sc.addEventListener('click', function (e) {
+      const night = activeNight();
+      if (e.target.closest('#nightSwitchL')) { openNightsSheet(); return; }
+      const modeBtn = e.target.closest('#modeSeg button');
+      if (modeBtn) { setMode(modeBtn.dataset.mode); return; }
+      if (e.target.closest('#playBtn')) { togglePlay(); return; }
+      if (e.target.closest('#prevCue')) { stepCue(-1); return; }
+      if (e.target.closest('#nextCue')) { stepCue(1); return; }
+      const gBtn = e.target.closest('#gainSeg button');
+      if (gBtn) { setGain(parseInt(gBtn.dataset.gain, 10)); return; }
+      const near = e.target.closest('[data-cue]');
+      if (near) {
+        const cue = cueList(night).find(function (c) { return c.key === near.dataset.cue; });
+        if (cue) playCue(cue);
+        return;
+      }
+      if (e.target.closest('#jumpBtn')) { openJumpSheet(); return; }
+    });
+    sc.addEventListener('change', function (e) {
+      if (e.target && e.target.id === 'autoNext') L.autoNext = e.target.checked;
+    });
+  }
+
+  /* ============================================================
+     8. 我的 — settings
+     ============================================================ */
+
+  function syncThemeUI() {
+    const t = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+    $$('#themeSeg button').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.themeSet === t));
+    });
+  }
+
+  function applyTheme(t, persist) {
+    document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark';
+    if (persist !== false) {
+      try { localStorage.setItem(THEME_KEY, t); } catch (e) { /* ignore */ }
+    }
+    syncThemeUI();
+  }
+
+  function bindMe() {
+    $('#themeSeg').addEventListener('click', function (e) {
+      const b = e.target.closest('button[data-theme-set]');
+      if (b) applyTheme(b.dataset.themeSet, true);
+    });
+    $$('[data-theme-toggle]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light', true);
+      });
+    });
+    $('#nasTest').addEventListener('click', function () {
+      const btn = this;
+      btn.disabled = true;
+      btn.textContent = '测试中…';
+      setTimeout(function () {
+        btn.disabled = false;
+        btn.textContent = '测试连接';
+        toast('连接正常 · 上传目录可写');
+      }, 800);
+    });
+    $('#meMethodBtn').addEventListener('click', openMethodSheet);
+    $('#resetAuditBtn').addEventListener('click', function () {
+      store.audit = {};
+      saveAudit();
+      refreshReportAudit(activeNight());
+      toast('已清空演示核验记录');
+    });
+  }
+
+  /* ============================================================
+     9. sheet delegation
+     ============================================================ */
+
+  function bindSheet() {
+    sheetLayer.addEventListener('click', function (e) {
+      const t = e.target;
+      if (t.closest('[data-close-sheet]') && sheetLayer.contains(t.closest('[data-close-sheet]'))) {
+        closeSheet();
+        return;
+      }
+      const name = sheetCtx.name;
+
+      if (name === 'perm') {
+        if (t.closest('#permOk')) {
+          store.permAsked = true;
+          closeSheet();
+          setRecPhase('prep');
+        }
+        return;
+      }
+      if (name === 'nights') {
+        const nrow = t.closest('.night-row');
+        if (nrow) {
+          const id = nrow.getAttribute('data-night');
+          closeSheet();
+          switchNight(id);
+        }
+        return;
+      }
+      if (name === 'jump') {
+        const hchip = t.closest('.hour-chip');
+        if (hchip) { jumpHour = hchip.getAttribute('data-hour'); renderJumpParts(); return; }
+        const pbtn = t.closest('.part-btn');
+        if (pbtn) {
+          const st = parseFloat(pbtn.getAttribute('data-start'));
+          closeSheet();
+          jumpToTime(st, { play: false });
+          toast('已跳到 ' + wall(activeNight(), st, false));
+        }
+        return;
+      }
+      if (name === 'event' || name === 'done') {
+        if (!es) return;
+        if (t.closest('#esPlay')) { toggleEsPlay(); return; }
+        const judge = t.closest('[data-judge]');
+        if (judge) {
+          const night = nightById(es.nightId);
+          if (!es.item || getJudged(night, es.key)) return;
+          if (judge.getAttribute('data-judge') === 'right') {
+            markCurrent('right');
+          } else {
+            const box = $('#esReasons');
+            if (box) box.hidden = false;
+          }
+          return;
+        }
+        const reason = t.closest('[data-reason]');
+        if (reason) {
+          const night = nightById(es.nightId);
+          if (!es.item || getJudged(night, es.key)) return;
+          markCurrent('wrong', reason.getAttribute('data-reason'));
+          return;
+        }
+        if (t.closest('#esUndo')) { undoSingle(); return; }
+        if (t.closest('#esLocate')) { locateFromSheet(); return; }
+      }
+    });
+
+    /* event sheet waveform seek */
+    sheetLayer.addEventListener('pointerdown', function (e) {
+      const wave = e.target.closest('#esWave');
+      if (!wave || !es || !es.playback) return;
+      const r = wave.getBoundingClientRect();
+      const f = clamp((e.clientX - r.left) / r.width, 0, 1);
+      es.playback.t = f * es.playback.d;
+      Clip.seek(f);
+      paintEsPlayer();
+    });
+  }
+
+  /* ============================================================
+     10. router, view switching, night switching
+     ============================================================ */
+
+  const TABS = ['tonight', 'report', 'listen', 'me'];
+
+  function parseHash() {
+    const h = location.hash.replace(/^#\/?/, '');
+    const parts = h.split('?');
+    return { path: parts[0] || 'tonight', params: new URLSearchParams(parts[1] || '') };
+  }
+
+  function go(tab, params) {
+    let qs = '';
+    if (params) {
+      const usp = new URLSearchParams();
+      Object.keys(params).forEach(function (k) {
+        if (params[k] != null) usp.set(k, params[k]);
+      });
+      const s = usp.toString();
+      if (s) qs = '?' + s;
+    }
+    const h = '#/' + tab + qs;
+    if (location.hash === h) applyRoute();
+    else location.hash = h;
+  }
+
+  function setTabBadges() {
+    const a = auditStats(activeNight());
+    const badge = $('#tabBadgeReport');
+    if (badge) {
+      badge.hidden = a.pending === 0;
+      badge.textContent = String(a.pending);
+    }
+  }
+
+  function showView(tab) {
+    if (tab === 'report' && reportDirty) renderReport();
+    if (tab === 'listen' && (listenDirty || !L.el)) buildListen();
+    $$('.view').forEach(function (v) {
+      const on = v.dataset.view === tab;
+      v.classList.toggle('is-active', on);
+      try { v.inert = !on; } catch (e) { /* older engines */ }
+    });
+    $$('.tab').forEach(function (a) {
+      const on = a.dataset.tab === tab;
+      a.classList.toggle('is-active', on);
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    store.tab = tab;
+    setTabBadges();
+  }
+
+  function switchNight(id, opts) {
+    opts = opts || {};
+    const n = nightById(id);
+    if (!n || id === store.nightId) return;
+    stopTime();
+    Clip.stop();
+    L.playing = false; L.pausedMid = false; L.overlayKey = null; L.currentKey = null;
+    L.offset = 0; L.el = null; L.trackGeom = null; L.nearSig = ''; L.explainSig = ''; L.nightId = null;
+
+    store.nightId = id;
+    store.reportTab = 'audit';
+    store.reportLimit = 30;
+    tlState.nightId = null;
+    tlState.t = 0;
+    reportDirty = true;
+    listenDirty = true;
+
+    if (store.tab === 'report') renderReport();
+    else if (store.tab === 'listen') buildListen();
+    setTabBadges();
+    if (!opts.silent) toast('已切换到 ' + n.reg.label);
+  }
+
+  function applyRoute() {
+    const r = parseHash();
+    const tab = TABS.indexOf(r.path) >= 0 ? r.path : 'tonight';
+    const params = r.params;
+
+    const nid = params.get('night');
+    if (nid && nightById(nid) && nid !== store.nightId) switchNight(nid, { silent: true });
+    showView(tab);
+
+    if (tab === 'report') {
+      if (params.has('verify')) {
+        setTimeout(function () {
+          if (store.tab === 'report') openVerifyQueue(activeNight());
+        }, 70);
+      }
+    } else if (tab === 'listen') {
+      const night = activeNight();
+      const from = params.get('from');
+      const t = params.get('t');
+      const play = params.get('play') === '1';
+      const mode = params.get('mode');
+      if (from != null && isFinite(parseFloat(from))) {
+        const ft = parseFloat(from);
+        const cues = cueList(night);
+        let cue = cues.find(function (c) { return ft >= c.start && ft <= c.start + c.dur; }) ||
+          cues.find(function (c) { return c.start >= ft; }) || cues[cues.length - 1];
+        if (cue) {
+          stopTime();
+          L.playing = false; L.pausedMid = false; L.overlayKey = null;
+          playCue(cue);
+        }
+      } else if (t != null && isFinite(parseFloat(t))) {
+        jumpToTime(parseFloat(t), { play: play });
+      } else if (mode === 'time' || mode === 'chain') {
+        if (mode !== L.mode) setMode(mode);
+      }
+    }
+  }
+
+  /* ============================================================
+     11. boot
+     ============================================================ */
+
+  let resizeTimer = null;
+  function onResize() {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+      if ($('#tlHost') && $('#tlHost').clientWidth) drawTimeline();
+      if (L.el && $('#trackHost') && $('#trackHost').clientWidth) {
+        const w = $('#trackHost').clientWidth;
+        if (!L.trackGeom || Math.abs(w - L.trackGeom.W) > 2) drawTrack(activeNight());
+      }
+    }, 120);
+  }
+
+  function boot() {
+    mountIcons(document);
+    buildDial();
+    setRecPhase('idle');
+    renderTonightLast();
+    bindTonight();
+    bindReport();
+    bindListen();
+    bindMe();
+    bindSheet();
+    syncThemeUI();
+
+    window.addEventListener('hashchange', applyRoute);
+    window.addEventListener('resize', onResize);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && sheetLayer.classList.contains('open')) closeSheet();
+    });
+
+    applyRoute();
+    setTabBadges();
+  }
+
+  boot();
+})();

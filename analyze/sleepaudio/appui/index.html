@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>good_sleep · 夜间记录</title>
+<meta name="description" content="good_sleep 夜间记录：NAS 上的分析结果、事件核验与跳过安静回放。">
+<meta name="theme-color" content="#0d0c0a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d0c0a'/%3E%3Cellipse cx='16' cy='19' rx='10' ry='4.5' fill='none' stroke='%23d8a253' stroke-width='1.6'/%3E%3Cpath d='M7 19c3 0 3-4 6-4s3 4 6 4 3-4 6-4' fill='none' stroke='%23d8a253' stroke-width='1.6'/%3E%3C/svg%3E">
+<script>
+  try {
+    var t = localStorage.getItem('gs-app-theme');
+    document.documentElement.dataset.theme = (t === 'light' || t === 'dark') ? t : 'dark';
+    if (window.GSApp) document.documentElement.dataset.native = '1';
+  } catch (e) {}
+</script>
+<link rel="stylesheet" href="mobile.css">
+</head>
+<body class="m-body">
+
+<div class="stage">
+  <aside class="stage-note">
+    <span class="wordmark"><i></i>good_sleep</span>
+    <p class="kicker stage-kicker">APP FOR NAS · V2.0</p>
+    <h1>把报告和回放，<br>装回手机里。</h1>
+    <p class="stage-lede">这个页面由家庭 NAS 直接提供：读取每晚的分析结果、逐条核验最不确定的声音、跳过安静听回放。录音在手机 App 内完成，上传后新的一晚会自动出现在这里。</p>
+    <div class="stage-actions">
+      <a class="btn btn--outline btn--sm" href="flows.html">设计与交互流程</a>
+      <button class="btn btn--ghost btn--sm" type="button" data-theme-toggle>切换明暗</button>
+    </div>
+    <div class="stage-hints">
+      <span><b>试 01</b>报告页拖动时间线，点“开始核验”逐条听，判对 / 判错写回 NAS</span>
+      <span><b>试 02</b>回放页切到“跳过安静”，用上一 / 下一事件跳着听</span>
+      <span><b>试 03</b>报告 / 回放右上角可切换夜晚</span>
+      <span><b>试 04</b>我的页查看原始数据，或清空这一晚的核验记录</span>
+    </div>
+    <p class="stage-foot">数据来自 NAS 的 <span class="mono">session-*/report/summary.json</span>，片段来自 <span class="mono">report/clips</span>。页面只读展示；唯一写入是核验标签 <span class="mono">labels.csv</span>。窄屏打开时全屏作为手机应用使用。</p>
+  </aside>
+
+  <div class="phone-wrap">
+    <div class="phone">
+      <div class="phone-screen" id="screen">
+
+        <div class="statusbar" aria-hidden="true">
+          <span class="sb-clock" id="sbClock">23:12</span>
+          <span class="sb-island"></span>
+          <span class="sb-right">
+            <svg width="15" height="11" viewBox="0 0 15 11" fill="currentColor"><rect x="0" y="6.6" width="2.4" height="4.4" rx=".7"/><rect x="4" y="4.4" width="2.4" height="6.6" rx=".7"/><rect x="8" y="2.2" width="2.4" height="8.8" rx=".7"/><rect x="12" y="0" width="2.4" height="11" rx="0.7"/></svg>
+            <svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M1.2 3.6a9 9 0 0 1 12.6 0M3.7 6a5.4 5.4 0 0 1 7.6 0M6.2 8.3a2 2 0 0 1 2.6 0"/></svg>
+            <svg width="24" height="12" viewBox="0 0 24 12" fill="none"><rect x=".8" y="1" width="19.4" height="10" rx="3" stroke="currentColor" stroke-width="1.1" opacity=".55"/><rect x="2.6" y="2.8" width="13.6" height="6.4" rx="1.6" fill="currentColor"/><path d="M22 4.2v3.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".6"/></svg>
+          </span>
+        </div>
+
+        <div class="views" id="views">
+
+          <!-- ================= 今晚 ================= -->
+          <section class="view" data-view="tonight" aria-label="今晚">
+            <div class="vscroll" id="tonightScroll">
+              <header class="top-head">
+                <div>
+                  <p class="eyebrow">TONIGHT</p>
+                  <h1 class="v-title">今晚</h1>
+                  <p class="v-sub" id="tonightDate">正在读取夜晚…</p>
+                </div>
+                <div class="head-actions">
+                  <button class="iconbtn" id="openMeBtn" type="button" aria-label="上传与设置">
+                    <span data-icon="cloud" data-icon-size="20"></span><i class="hdot" aria-hidden="true"></i>
+                  </button>
+                </div>
+              </header>
+
+              <section class="rec-card" id="recCard" data-phase="idle" aria-label="录音控制">
+                <div class="rec-glow" aria-hidden="true"></div>
+                <div class="dial" id="dial" aria-hidden="true">
+                  <svg viewBox="0 0 260 260" id="dialSvg"></svg>
+                  <div class="dial-center">
+                    <span class="rec-state"><i class="rec-dot"></i><span id="recLabel">待机</span></span>
+                    <span class="rec-timer" id="recTimer">00:00:00</span>
+                    <span class="rec-sub" id="recSub">今晚还没有开始录音</span>
+                  </div>
+                </div>
+                <p class="rec-guide" id="recGuide">录音在手机 App 内进行：打开 good_sleep，在“今晚”点开始录音；上传后这里会自动出现新的一晚。</p>
+                <button class="btn btn--primary btn--xl" id="recBtn" type="button">开始录音</button>
+                <button class="linkbtn under-action" id="underAction" type="button" hidden></button>
+              </section>
+
+              <section class="block" id="checksBlock" aria-label="开录前检查">
+                <div class="sec-head">
+                  <h2>开录前 3 件事</h2>
+                  <span class="sec-count" id="checkCount">0 / 3</span>
+                </div>
+                <div class="check-card">
+                  <label class="check-row">
+                    <input type="checkbox" data-check>
+                    <i class="checkbox"><span data-icon="check" data-icon-size="15"></span></i>
+                    <span><b>手机放在硬质床头柜，离头一臂</b><small>别压枕头或被子，位置三晚保持一致</small></span>
+                  </label>
+                  <label class="check-row">
+                    <input type="checkbox" data-check>
+                    <i class="checkbox"><span data-icon="check" data-icon-size="15"></span></i>
+                    <span><b>屏幕朝上，底部麦克风朝向你</b><small>屏幕朝下会堵住麦克风，整夜电平低 20 dB</small></span>
+                  </label>
+                  <label class="check-row">
+                    <input type="checkbox" data-check>
+                    <i class="checkbox"><span data-icon="check" data-icon-size="15"></span></i>
+                    <span><b>插电 · 飞行模式 · 勿扰 · 关省电</b><small>来电和系统清理会截断录音</small></span>
+                  </label>
+                </div>
+              </section>
+
+              <section class="block" id="lastBlock" aria-label="上一晚">
+                <div class="sec-head">
+                  <h2>上一晚</h2>
+                  <span class="sec-count" id="lastDate">—</span>
+                </div>
+                <article class="card last-card" id="lastCard" role="button" tabindex="0" aria-label="查看上一晚报告">
+                  <div class="spark" id="lastSpark" aria-hidden="true"></div>
+                  <div class="figs">
+                    <div><span>鼾声占比</span><b id="figSnore">—</b></div>
+                    <div><span>疑似间隙</span><b id="figGap">—</b></div>
+                    <div><span>梦话</span><b id="figTalk">—</b></div>
+                    <div><span>底噪</span><b id="figFloor">—</b></div>
+                  </div>
+                  <div class="last-foot">
+                    <span id="figSpan">—</span>
+                    <span class="sync-pill"><i class="dot ok"></i><span id="syncText">—</span></span>
+                  </div>
+                  <div class="last-actions">
+                    <button class="btn btn--ghost" id="listenTopBtn" type="button">
+                      <span data-icon="headphones" data-icon-size="16"></span><span id="listenTopLabel">待核验</span>
+                    </button>
+                    <button class="btn btn--outline" id="reportTopBtn" type="button">看报告<span data-icon="arrow-right" data-icon-size="16"></span></button>
+                  </div>
+                </article>
+              </section>
+
+              <p class="fineprint">只记录声音。呼吸暂停相关结论仅作个人观察，不是诊断。若出现憋醒、白天嗜睡或床伴观察到呼吸停顿，请做 HSAT / PSG。</p>
+            </div>
+          </section>
+
+          <!-- ================= 报告 ================= -->
+          <section class="view" data-view="report" aria-label="夜间报告">
+            <div class="vscroll" id="reportScroll"></div>
+          </section>
+
+          <!-- ================= 回放 ================= -->
+          <section class="view" data-view="listen" aria-label="整夜回放">
+            <div class="vscroll" id="listenScroll"></div>
+          </section>
+
+          <!-- ================= 我的 ================= -->
+          <section class="view" data-view="me" aria-label="我的">
+            <div class="vscroll" id="meScroll">
+              <header class="top-head">
+                <div>
+                  <p class="eyebrow">SETTINGS</p>
+                  <h1 class="v-title">我的</h1>
+                  <p class="v-sub">good_sleep · 只记录声音 · 本地分析</p>
+                </div>
+              </header>
+
+              <section class="set-group" aria-label="NAS 与连接">
+                <p class="set-group-title" id="connGroupTitle">NAS 与连接</p>
+                <div class="card set-card">
+                  <div class="set-row">
+                    <span class="lbl">连接状态<small id="connSub">正在读取夜晚列表…</small></span>
+                    <span class="val"><span class="set-status"><i class="dot ok" id="connDot"></i><span id="connText">已连接</span></span></span>
+                  </div>
+                  <div class="set-row">
+                    <span class="lbl">服务地址</span>
+                    <span class="val mono" id="nasOrigin">—</span>
+                  </div>
+                  <div class="set-row">
+                    <span class="lbl">已分析夜晚</span>
+                    <span class="val mono" id="nightCount">—</span>
+                  </div>
+                  <div class="set-actions">
+                    <button class="btn btn--outline btn--md" id="nasTest" type="button">测试连接</button>
+                    <span class="hint" id="nasHint">只连家庭 NAS，不经过云端</span>
+                  </div>
+                </div>
+              </section>
+
+              <section class="set-group" aria-label="录音">
+                <p class="set-group-title">录音</p>
+                <div class="card set-card">
+                  <div class="set-row"><span class="lbl">分段时长</span><span class="val mono" id="meSegment">按静音处切段</span></div>
+                  <div class="set-row"><span class="lbl">格式</span><span class="val mono">16 kHz · PCM16 · 单声道</span></div>
+                  <div class="set-row"><span class="lbl">事件触发</span><span class="val mono">底噪 +8 dB</span></div>
+                  <div class="set-row"><span class="lbl">上传到 NAS</span><span class="val" id="meUploadVal">—</span></div>
+                  <div class="set-row"><span class="lbl">分析位置</span><span class="val" id="meAnalyzeWhere">上传后在 NAS 上完成</span></div>
+                  <button class="set-link" id="recSettingsBtn" type="button" hidden>
+                    <span>录音与上传设置<small style="display:block;color:var(--muted);font-size:11.5px;font-weight:400">WebDAV 地址、NAS 读取、自动上传、电池优化</small></span>
+                    <span class="arr">设置<span data-icon="chevron-right" data-icon-size="15"></span></span>
+                  </button>
+                </div>
+              </section>
+
+              <section class="set-group" aria-label="外观">
+                <p class="set-group-title">外观</p>
+                <div class="card set-card">
+                  <div class="set-row">
+                    <span class="lbl">主题<small>默认深色，夜里不刺眼；白天可切浅色</small></span>
+                    <div class="seg" id="themeSeg" role="group" aria-label="主题">
+                      <button type="button" data-theme-set="dark" aria-pressed="true">深色</button>
+                      <button type="button" data-theme-set="light" aria-pressed="false">浅色</button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="set-group" aria-label="数据与隐私">
+                <p class="set-group-title">数据与隐私</p>
+                <div class="card set-card">
+                  <a class="set-link" id="linkEvents" href="#" target="_blank" rel="noopener">
+                    <span>事件 CSV<small style="display:block;color:var(--muted);font-size:11.5px;font-weight:400">events.csv · 当前夜晚的原始事件</small></span>
+                    <span class="arr">查看<span data-icon="arrow-up-right" data-icon-size="15"></span></span>
+                  </a>
+                  <a class="set-link" id="linkSummary" href="#" target="_blank" rel="noopener">
+                    <span>参数快照<small style="display:block;color:var(--muted);font-size:11.5px;font-weight:400">summary.json · 阈值与统计</small></span>
+                    <span class="arr">查看<span data-icon="arrow-up-right" data-icon-size="15"></span></span>
+                  </a>
+                  <button class="set-link" id="resetAuditBtn" type="button">
+                    <span>清空这一晚的核验记录<small style="display:block;color:var(--muted);font-size:11.5px;font-weight:400">清空当前所选夜晚的“判对 / 判错”标签</small></span>
+                    <span class="arr">清空</span>
+                  </button>
+                </div>
+                <p class="set-note">录音、报告与核验标签只保存在手机和家庭 NAS，不上传云端；应用不申请通讯录、定位等无关权限。</p>
+              </section>
+
+              <section class="set-group" aria-label="关于">
+                <p class="set-group-title">关于</p>
+                <div class="card set-card">
+                  <button class="set-link" id="meMethodBtn" type="button">
+                    <span>判定规则与口径</span>
+                    <span class="arr"><span data-icon="chevron-right" data-icon-size="15"></span></span>
+                  </button>
+                  <div class="set-row"><span class="lbl">版本</span><span class="val mono" id="verVal">0.7.0 · 手机 + NAS</span></div>
+                </div>
+                <p class="set-note">本工具不是医疗器械，不用于诊断或治疗。疑似呼吸间隙只是“值得回听”的候选，不是 AHI。若出现憋醒、白天嗜睡或晨起头痛，请做 HSAT / PSG。</p>
+              </section>
+
+              <p class="fineprint" style="text-align:center">good_sleep · 数据来自家庭 NAS · 核验标签存 labels.csv</p>
+            </div>
+          </section>
+        </div>
+
+        <!-- ================= Tab bar ================= -->
+        <nav class="tabbar" aria-label="主导航">
+          <a class="tab" data-tab="tonight" href="#/tonight" aria-current="page">
+            <span data-icon="moon" data-icon-size="22"></span>
+            <span class="tab-label">今晚</span>
+            <i class="tab-live" id="tabLiveTonight" hidden aria-hidden="true"></i>
+          </a>
+          <a class="tab" data-tab="report" href="#/report">
+            <span data-icon="bars" data-icon-size="22"></span>
+            <span class="tab-label">报告</span>
+            <span class="tab-badge" id="tabBadgeReport" hidden>12</span>
+          </a>
+          <a class="tab" data-tab="listen" href="#/listen">
+            <span data-icon="headphones" data-icon-size="22"></span>
+            <span class="tab-label">回放</span>
+          </a>
+          <a class="tab" data-tab="me" href="#/me">
+            <span data-icon="sliders" data-icon-size="22"></span>
+            <span class="tab-label">我的</span>
+          </a>
+        </nav>
+
+        <div class="sheet-layer" id="sheetLayer" aria-hidden="true"></div>
+        <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,733 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>原型思路与交互流程 · good_sleep App v2</title>
+<meta name="description" content="good_sleep 手机 App 原型说明：设计主张、信息架构、五条核心交互流程、页面清单、交互规范与落地路线。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d0c0a'/%3E%3Cellipse cx='16' cy='19' rx='10' ry='4.5' fill='none' stroke='%23d8a253' stroke-width='1.6'/%3E%3Cpath d='M7 19c3 0 3-4 6-4s3 4 6 4 3-4 6-4' fill='none' stroke='%23d8a253' stroke-width='1.6'/%3E%3C/svg%3E">
+<script>
+  try {
+    var t = localStorage.getItem('gs-proto-theme');
+    if (t !== 'light' && t !== 'dark') t = (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+    document.documentElement.dataset.theme = t;
+  } catch (e) { document.documentElement.dataset.theme = 'dark'; }
+</script>
+<link rel="stylesheet" href="flows.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="wordmark" href="../index.html"><i></i>good_sleep</a>
+  <div class="top-right">
+    <span class="top-kicker">PRODUCT NOTES · V2.0 · APP 优先</span>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="切换明暗主题" title="切换明暗主题">
+      <svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
+        <circle cx="10" cy="10" r="6.6"/><path d="M10 3.4a6.6 6.6 0 0 0 0 13.2z" fill="currentColor" stroke="none"/>
+      </svg>
+    </button>
+    <a class="go go--solid" href="index.html#/tonight">
+      打开 App 原型
+      <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h11M10.6 5.6L15 10l-4.4 4.4"/></svg>
+    </a>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ================= Hero ================= -->
+  <section class="hero">
+    <p class="kicker">产品原型思路 · 交互流程 · 手机 App</p>
+    <h1>把报告和回放，<br><em>装回手机里。</em></h1>
+    <p class="hero-lede">
+      录音在手机、分析在 NAS，报告和回放却要到浏览器里看——这是上一版最别扭的地方。
+      <b>v2 把 App 作为唯一主入口</b>：睡前开录、晨起看结论、逐条核验、跳过安静听回放、改 NAS 设置，都在一个应用里完成；
+      网页端保留为桌面大屏分析与导出归档，不再承担“每天都要打开”的角色。
+    </p>
+    <div class="hero-meta">
+      <div><b>4</b><span>底部 Tab：今晚 / 报告 / 回放 / 我的</span></div>
+      <div><b>5</b><span>条核心流程，全部可在原型里点通</span></div>
+      <div><b>11</b><span>个界面与弹层（含空、错、边界状态）</span></div>
+      <div><b>1<small>个</small></b><span>可点的手机原型，真实示例音频</span></div>
+    </div>
+    <nav class="toc" aria-label="本文目录">
+      <a href="#why"><i>01</i>为什么转 App</a>
+      <a href="#principles"><i>02</i>设计主张</a>
+      <a href="#journey"><i>03</i>四个时刻</a>
+      <a href="#ia"><i>04</i>信息架构</a>
+      <a href="#flows"><i>05</i>五条流程</a>
+      <a href="#screens"><i>06</i>界面清单</a>
+      <a href="#rules"><i>07</i>交互规范</a>
+      <a href="#copy"><i>08</i>口径与分工</a>
+      <a href="#roadmap"><i>09</i>落地路线</a>
+      <a href="#risks"><i>10</i>待确认</a>
+    </nav>
+  </section>
+
+  <!-- ================= 01 为什么 ================= -->
+  <section class="sec" id="why">
+    <div class="sec-head">
+      <span class="sec-no">01</span>
+      <h2>为什么把重心转到 App</h2>
+      <p class="sec-lede">网页版解决的是“能不能看”，App 要解决的是“早上七点、还没睁眼、单手、三分钟内值不值得看”。三个最常被卡住的地方：</p>
+    </div>
+    <div class="why-grid">
+      <article class="card why-card">
+        <span class="w-tag">网页端 · 不适配</span>
+        <h3>报告为 1200px 桌面排的，手机上要横滑、缩放</h3>
+        <p>密度图、六列事件表、四张分页表在 390px 宽里只能挤成“桌面缩小版”，读数要放大镜，核验步骤会丢。</p>
+        <div class="ans">
+          <span class="arr">→</span>
+          <p><b>App：结论先行，单列到底。</b>首屏先给 19.4% 和三格关键数；时间线全宽可拖动；事件核验放进底部弹层，一条一条过。</p>
+        </div>
+      </article>
+      <article class="card why-card">
+        <span class="w-tag">网页端 · 找声音难</span>
+        <h3>95 个分段 + 8 小时时间轴，没耐心定位一段鼾声</h3>
+        <p>“先选小时，再选 5 分钟分段，再拖时间轴”对复盘够用，对早上只想听最可疑那几段的人太慢。</p>
+        <div class="ans">
+          <span class="arr">→</span>
+          <p><b>App：跳过安静，只播值得听的。</b>默认把 151 处有声音或有嫌疑的片段连起来播，跳过约 80% 的空白；上一 / 下一事件与 68px 播放键都在拇指区。</p>
+        </div>
+      </article>
+      <article class="card why-card">
+        <span class="w-tag">流程 · 不闭环</span>
+        <h3>录完要去 NAS 看结果，上传设置还藏在别处</h3>
+        <p>开录、停止、上传、分析、看报告、导出、改设置分散在 App 与网页两端，任何一步都要换设备或换入口。</p>
+        <div class="ans">
+          <span class="arr">→</span>
+          <p><b>App：一个应用内闭环。</b>今晚页的主按钮随状态推进：开始录音 → 停止并保存 → 分析这一晚 → 看报告；NAS、主题、导出、免责说明统一收进“我的”。</p>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ================= 02 设计主张 ================= -->
+  <section class="sec" id="principles">
+    <div class="sec-head">
+      <span class="sec-no">02</span>
+      <h2>六条设计主张</h2>
+      <p class="sec-lede">不是“把网页塞进手机”，而是围绕睡前 1 分钟、晨起 3 分钟、周末 10 分钟这三个使用时刻重新排优先级。</p>
+    </div>
+    <div class="pr-grid">
+      <article class="card pr-card">
+        <span class="pr-no">01</span>
+        <h3>一屏一个主行动</h3>
+        <p>今晚页永远只有一个主按钮，文案跟着状态走。<b>开始录音 → 停止并保存 → 分析这一晚 → 看报告</b>，不需要在多个按钮里选。</p>
+      </article>
+      <article class="card pr-card">
+        <span class="pr-no">02</span>
+        <h3>先听最不确定的</h3>
+        <p>报告顶部不是表格而是核验卡：<b>12 段置信度最低</b>，听完判对 / 判错，自动下一条；未核验数常驻“报告”Tab 角标。</p>
+      </article>
+      <article class="card pr-card">
+        <span class="pr-no">03</span>
+        <h3>跳过 80% 的安静</h3>
+        <p>7 小时 52 分里，有声音或有嫌疑的片段只占约 20%。回放默认<b>“跳过安静”连播</b>；想按真实时间走，再切“按时间”。</p>
+      </article>
+      <article class="card pr-card">
+        <span class="pr-no">04</span>
+        <h3>拇指可达</h3>
+        <p>播放、上一事件 / 下一事件、开始录音、开始核验都在<b>屏幕下 1/3</b>；可点目标 ≥ 44px，列表整行可点，不跟小图标较劲。</p>
+      </article>
+      <article class="card pr-card">
+        <span class="pr-no">05</span>
+        <h3>夜里不刺眼，白天看得清</h3>
+        <p>默认深色暖黑 + 单一琥珀强调色，事件色低饱和；浅色主题共用同一套 token，白天或大屏投影也不吃力。</p>
+      </article>
+      <article class="card pr-card">
+        <span class="pr-no">06</span>
+        <h3>诚实边界</h3>
+        <p>统一叫<b>“疑似间隙”</b>而不是呼吸暂停；置信度、相对底噪写明口径；“不是诊断、不是 AHI”在报告、弹层、设置三处都出现。</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ================= 03 一天四个时刻 ================= -->
+  <section class="sec" id="journey">
+    <div class="sec-head">
+      <span class="sec-no">03</span>
+      <h2>一天里的四个时刻</h2>
+      <p class="sec-lede">每条路径都对应一个真实场景与一个明确出口；括号里的链接可以直接跳进原型里的对应界面。</p>
+    </div>
+    <div class="journey">
+      <div class="j-step">
+        <span class="j-time">23:10 · 睡前 1 分钟</span>
+        <h3>放好手机，点一下</h3>
+        <p>“今晚”页勾选开录 3 件事（不是门槛，只是备忘）。点<b>开始录音</b> → 首次确认 3 项权限 → 测 2 秒电平 → 10 秒倒计时放好手机 → 自动开录，然后锁屏。<br>主按钮此刻变成“取消开录 / 停止并保存”。</p>
+        <div class="j-links"><a class="go go--sm" href="index.html#/tonight">今晚页</a></div>
+      </div>
+      <div class="j-step">
+        <span class="j-time">07:04 · 晨起 1 分钟</span>
+        <h3>报告已生成，先看三行数</h3>
+        <p>停止并保存 → 点<b>分析这一晚</b> → 1.6 秒后“报告已生成”。今晚页“上一晚”卡片直接给出鼾声占比、间隙、梦话、底噪，<b>看报告</b> 或 <b>先听 12 段</b> 都只要一次点击。</p>
+        <div class="j-links">
+          <a class="go go--sm" href="index.html#/report">打开报告</a>
+          <a class="go go--sm" href="index.html#/report?verify=1">直达核验</a>
+        </div>
+      </div>
+      <div class="j-step">
+        <span class="j-time">07:10 · 通勤前 3 分钟</span>
+        <h3>把最不确定的 12 段听完</h3>
+        <p>报告核验卡点<b>开始核验</b>：弹层自动放片段，听完点“判对了”或“判错了 + 实际更像什么”，0.62 秒后自动下一条；12 段判完出完成页，角标清零。</p>
+        <div class="j-links"><a class="go go--sm" href="index.html#/report?verify=1">走一遍核验队列</a></div>
+      </div>
+      <div class="j-step">
+        <span class="j-time">周末 · 10 分钟复盘</span>
+        <h3>连播、对照三晚、导出给医生</h3>
+        <p>回放页默认<b>跳过安静</b>连播 151 处声音与间隙；切“按时间”可精确落到某个 5 分钟；右上角“第 N 夜”切换三晚；我的 → 导出 events.csv / summary.json。</p>
+        <div class="j-links">
+          <a class="go go--sm" href="index.html#/listen">打开回放</a>
+          <a class="go go--sm" href="index.html#/me">设置与导出</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 04 信息架构 ================= -->
+  <section class="sec" id="ia">
+    <div class="sec-head">
+      <span class="sec-no">04</span>
+      <h2>信息架构：四个 Tab，六个全局弹层</h2>
+      <p class="sec-lede">底部四个 Tab 对应“录、看、听、设”四件事，任意页面两次点击内可回到“今晚”或“回放”。弹层负责“不离开上下文的一次性任务”。</p>
+    </div>
+    <div class="ia-grid">
+      <div class="card ia-col">
+        <div class="ia-col-head"><b>今晚</b><span>录</span></div>
+        <ul>
+          <li><b>录音主控</b><small>待机 / 准备 / 录音中 / 已保存 / 分析中 / 已生成 六态共用一枚主按钮</small></li>
+          <li><b>开录前 3 件事</b><small>备忘清单 + 0 / 3 计数，只显示在待机态</small></li>
+          <li><b>上一晚卡片</b><small>密度缩略、四格数字、同步状态、先听 / 看报告</small></li>
+          <li class="is-sheet"><b>开录前确认</b><small>首次开录弹层：麦克风、通知、忽略电池优化</small></li>
+        </ul>
+      </div>
+      <div class="card ia-col">
+        <div class="ia-col-head"><b>报告</b><span>看</span></div>
+        <ul>
+          <li><b>结论卡</b><small>鼾声占比环 + 疑似间隙 / 梦话 / 咳嗽三格 + 质量行</small></li>
+          <li><b>核验进度卡</b><small>环形进度 0 / 12 与“开始 / 继续核验”</small></li>
+          <li><b>整夜时间线</b><small>可拖动读数，按钮“从 HH:MM 听起”</small></li>
+          <li><b>事件列表</b><small>待核验 / 鼾声 / 梦话 / 咳嗽 / 间隙五个筛选</small></li>
+          <li><b>怎么读</b><small>三条口径 + 判定规则与免责声明入口</small></li>
+        </ul>
+      </div>
+      <div class="card ia-col">
+        <div class="ia-col-head"><b>回放</b><span>听</span></div>
+        <ul>
+          <li><b>播放甲板</b><small>墙钟、分段与已播、整夜轨道、播放头</small></li>
+          <li><b>模式</b><small>跳过安静（默认）/ 按时间（1 倍速）</small></li>
+          <li><b>拇指区三键</b><small>上一事件 · 68px 播放 · 下一事件</small></li>
+          <li><b>增益与连播</b><small>0 / +12 / +18 / +24 / +30 dB；自动接下一段</small></li>
+          <li><b>这一刻附近</b><small>前后各 2 条，点一条 = 定向播放该片段</small></li>
+        </ul>
+      </div>
+      <div class="card ia-col">
+        <div class="ia-col-head"><b>我的</b><span>设</span></div>
+        <ul>
+          <li><b>NAS 与上传</b><small>连接状态、WebDAV 地址、自动上传、成功后删本地、测试连接</small></li>
+          <li><b>录音</b><small>5 分钟分段、16 kHz · PCM16、触发 +8 dB</small></li>
+          <li><b>外观</b><small>深色（默认）/ 浅色</small></li>
+          <li><b>数据与隐私</b><small>events.csv、summary.json、重置演示核验</small></li>
+          <li><b>关于</b><small>判定规则、版本、非医疗器械声明</small></li>
+        </ul>
+      </div>
+    </div>
+    <div class="card ia-globals">
+      <span>全局弹层</span>
+      <span class="pill"><i></i>夜晚切换（第 1–3 夜）</span>
+      <span class="pill"><i></i>事件试听与判定</span>
+      <span class="pill"><i></i>核验队列与完成页</span>
+      <span class="pill"><i></i>按时间跳转（小时 → 5 分钟）</span>
+      <span class="pill"><i></i>判定规则与口径</span>
+      <span class="pill"><i></i>Toast（弹层打开时移到顶部）</span>
+    </div>
+  </section>
+
+  <!-- ================= 05 核心流程 ================= -->
+  <section class="sec" id="flows">
+    <div class="sec-head">
+      <span class="sec-no">05</span>
+      <h2>五条核心交互流程</h2>
+      <p class="sec-lede">每条流程都给出“入口 → 步骤 → 出口”，并标出容易被忽略的分支。原型里按同样顺序可以逐步点通。</p>
+    </div>
+
+    <!-- F1 -->
+    <article class="card flow-card" id="f1">
+      <div class="flow-head">
+        <div>
+          <div class="flow-title"><span class="fno">F1</span><h3>睡前开录：一枚主按钮走完五个状态</h3></div>
+          <p class="flow-sub">入口：打开 App 默认落在“今晚”。出口：报告已生成 → 看报告 / 先听 12 段。</p>
+        </div>
+        <div class="flow-go"><a class="go go--sm" href="index.html#/tonight">在原型中打开</a></div>
+      </div>
+
+      <div class="sm">
+        <p class="sm-label">录音状态机</p>
+        <div class="sm-line">
+          <span class="sm-node">待机</span>
+          <span class="sm-arrow"><em>点开始录音</em>→</span>
+          <span class="sm-node">首次？权限确认<small>麦克风 · 通知 · 电池优化</small></span>
+          <span class="sm-arrow">→</span>
+          <span class="sm-node">测电平 2 秒</span>
+          <span class="sm-arrow">→</span>
+          <span class="sm-node">10 秒倒计时<small>可取消开录</small></span>
+          <span class="sm-arrow">→</span>
+          <span class="sm-node is-accent">录音中<small>每 5 分钟封段 · 边录边传</small></span>
+          <span class="sm-arrow"><em>停止并保存</em>→</span>
+          <span class="sm-node">已保存</span>
+          <span class="sm-arrow"><em>分析这一晚</em>→</span>
+          <span class="sm-node">分析中<small>读取 95 个分段</small></span>
+          <span class="sm-arrow">→</span>
+          <span class="sm-node is-ok">报告已生成<small>看报告 / 先听 12 段</small></span>
+        </div>
+        <ul class="sm-branches">
+          <li><b>倒计时中点“取消开录”</b> → 回到待机，不产生文件、不留空段。</li>
+          <li><b>录音中来电或误触停止</b> → 已封段保留，已上传的不回滚；重进可继续后续分析。</li>
+          <li><b>上传失败 / 断网</b> → 分段留在本地，恢复网络续传；“远端字节数一致才删本地”。</li>
+          <li><b>分析失败</b> → 原始分段与参数不变，可直接重试。</li>
+          <li><b>首次开录</b> → 三项权限一次确认，之后不再弹；不同意则不开始。</li>
+        </ul>
+      </div>
+
+      <ul class="flow-notes">
+        <li><b>一枚主按钮</b>：文案严格跟随状态——开始录音 / 取消开录 / 停止并保存 / 分析这一晚 / 看报告，不出现第二个同级按钮。</li>
+        <li><b>录音中的反馈</b>：呼吸环随模拟电平起伏，状态行显示“第 N 段”，Tab 上有红点，状态栏时间与提示常驻；检查清单收起防误触。</li>
+        <li><b>没准备好也能录</b>：开录前 3 件事只计数不拦截；真正需要用户确认的只有权限与倒计时。</li>
+        <li><b>完成后抄近路</b>：主按钮“看报告”下方直接给“先听 12 段待核验的 →”，跳过报告首屏直达核验队列。</li>
+      </ul>
+    </article>
+
+    <!-- F2 -->
+    <article class="card flow-card" id="f2">
+      <div class="flow-head">
+        <div>
+          <div class="flow-title"><span class="fno">F2</span><h3>晨间看报告：3 秒回答“昨晚怎么样”</h3></div>
+          <p class="flow-sub">入口：今晚页“上一晚”卡片，或底部“报告”Tab（带待核验角标）。</p>
+        </div>
+        <div class="flow-go"><a class="go go--sm" href="index.html#/report">在原型中打开</a></div>
+      </div>
+      <div class="steps">
+        <div class="st"><b>① 打开 App</b><small>通知“报告已生成”或直接点通知进报告</small></div>
+        <span class="st-arrow">→</span>
+        <div class="st"><b>② 结论卡</b><small>19.4% 占比环 · 间隙 9 次 / 梦话 7 段 / 咳嗽 4 次 · 质量行</small></div>
+        <span class="st-arrow">→</span>
+        <div class="st is-key"><b>③ 拖时间线</b><small>指针默认停在鼾声最密的一分钟 00:16；拖动读“鼾声 xx 秒 · 间隙 n”</small></div>
+        <span class="st-arrow">→</span>
+        <div class="st"><b>④ 听或看</b><small>“从 00:16 听起”跳到之后第一处声音；或点任意事件试听</small></div>
+      </div>
+      <ul class="flow-notes">
+        <li><b>首屏只回答一个问题</b>：昨晚怎么样。三格指标各自带一行口径注释（最长 x 秒 / 共 x 秒）。</li>
+        <li><b>质量行常驻</b>：录音电平、底噪 −64.8 dBFS、95 段、分析时间；异常时在这里提示，不埋在设置里。</li>
+        <li><b>时间线为手机重排</b>：全宽 326px 放 472 根分钟柱，小时刻度每 2 小时一个；间隙用灰带、梦话 / 咳嗽各占一条车道。</li>
+        <li><b>事件列表默认“待核验”</b>：12 段置信度最低的事件排最前，带置信度色标与试听状态。</li>
+      </ul>
+    </article>
+
+    <!-- F3 -->
+    <article class="card flow-card" id="f3">
+      <div class="flow-head">
+        <div>
+          <div class="flow-title"><span class="fno">F3</span><h3>事件核验：3 分钟过完 12 段最不确定的</h3></div>
+          <p class="flow-sub">入口：报告核验卡「开始核验 / 继续核验」、今晚页“先听 12 段待核验的”。</p>
+        </div>
+        <div class="flow-go"><a class="go go--sm" href="index.html#/report?verify=1">在原型中打开</a></div>
+      </div>
+      <div class="steps">
+        <div class="st"><b>① 开始核验</b><small>队列 = 置信度升序的 12 段，从第一条未判开始</small></div>
+        <span class="st-arrow">→</span>
+        <div class="st"><b>② 自动播放</b><small>弹层打开即播；42 柱波形填充进度，可点波形拖动</small></div>
+        <span class="st-arrow">→</span>
+        <div class="st is-key"><b>③ 判对 / 判错</b><small>判对 1 击；判错展开“实际更像”：梦话 / 咳嗽 / 鼾声 / 环境声 / 听不清</small></div>
+        <span class="st-arrow">→</span>
+        <div class="st"><b>④ 自动下一条</b><small>停留 620ms 显示结果，再切下一条并自动播放</small></div>
+        <span class="st-arrow">→</span>
+        <div class="st"><b>⑤ 完成页</b><small>12 / 12：判对 9 · 判错 3；角标清零，报告进度卡变“已全部听完”</small></div>
+      </div>
+      <ul class="flow-notes">
+        <li><b>判错必须选类型</b>：只记“错”没有校准价值；间隙的选项换成“不是间隙 / 安静超过 45 秒 / 期间有声音 / 听不清”。</li>
+        <li><b>可随时退出</b>：右上角 X 关闭，已判结果已落盘；按钮自动变为“继续核验”，从第一条未判续上。</li>
+        <li><b>非队列也能判</b>：从事件列表点开任意一条可判对 / 判错并“撤销”；批次模式不提供撤销，避免误触回滚队列。</li>
+        <li><b>标签只用于校准</b>：累计 ≥100 条再考虑替换启发式分类器；原型不夸大“越用越准”。</li>
+      </ul>
+    </article>
+
+    <!-- F4 -->
+    <article class="card flow-card" id="f4">
+      <div class="flow-head">
+        <div>
+          <div class="flow-title"><span class="fno">F4</span><h3>定位回放：跳过安静，或者按时间精确落下</h3></div>
+          <p class="flow-sub">入口 A 报告时间线“从 HH:MM 听起”；入口 B 事件弹层“在整夜回放中定位”；入口 C 底部“回放”Tab。</p>
+        </div>
+        <div class="flow-go">
+          <a class="go go--sm" href="index.html#/listen">跳过安静</a>
+          <a class="go go--sm" href="index.html#/listen?mode=time">按时间</a>
+        </div>
+      </div>
+      <div class="steps">
+        <div class="st"><b>① 进入回放</b><small>三种入口最终都落到“当前时刻 + 播放状态”</small></div>
+        <span class="st-arrow">→</span>
+        <div class="st is-key"><b>② 选模式</b><small>跳过安静（默认）：只连播 151 处声音与间隙；按时间：1 倍速走，经过事件时放片段</small></div>
+        <span class="st-arrow">→</span>
+        <div class="st"><b>③ 拇指区三键</b><small>上一事件 · 68px 播放 · 下一事件；增益五档；自动接下一段</small></div>
+        <span class="st-arrow">→</span>
+        <div class="st"><b>④ 精确跳转</b><small>按时间跳转：先选小时，再选 5 分钟分段（圆点 = 有声音 / 间隙）</small></div>
+      </div>
+      <ul class="flow-notes">
+        <li><b>“跳过安静”不是静音</b>：间隙片段也在队列里——131 鼾声 + 7 梦话 + 4 咳嗽 + 9 间隙 = 151 处；整夜约 80% 的安静被跳过。</li>
+        <li><b>两种手势分工清楚</b>：拖动轨道 / 分段跳转 = 切到“按时间”并停下；“这一刻附近”点任意一条 = 切回“跳过安静”定向播放该片段。</li>
+        <li><b>按时间不让人干等</b>：说明行实时提示“下一处声音 04:08，56 秒后”；上一 / 下一事件会立即预览该片段。</li>
+        <li><b>降级可用</b>：片段加载失败时自动改用进度动画，原型离线也不白屏；正式版由 NAS 按 Range 推流，增益在服务端做 16-bit 限幅。</li>
+      </ul>
+    </article>
+
+    <!-- F5 -->
+    <article class="card flow-card" id="f5">
+      <div class="flow-head">
+        <div>
+          <div class="flow-title"><span class="fno">F5</span><h3>设置与异常：NAS、主题、三晚切换</h3></div>
+          <p class="flow-sub">入口：今晚页右上角云图标，或底部“我的”；报告 / 回放右上角“第 N 夜”。</p>
+        </div>
+        <div class="flow-go"><a class="go go--sm" href="index.html#/me">在原型中打开</a></div>
+      </div>
+      <div class="steps">
+        <div class="st"><b>① NAS 与上传</b><small>连接状态、WebDAV 地址、自动上传、成功后删本地</small></div>
+        <span class="st-arrow">→</span>
+        <div class="st is-key"><b>② 测试连接</b><small>按钮转“测试中…”约 0.8 秒，toast“连接正常 · 上传目录可写”</small></div>
+        <span class="st-arrow">→</span>
+        <div class="st"><b>③ 切换夜晚</b><small>弹层列出三晚：日期、方案、时长、鼾声占比；选中即全局切换</small></div>
+        <span class="st-arrow">→</span>
+        <div class="st"><b>④ 外观与数据</b><small>深 / 浅主题；导出 events.csv、summary.json；重置演示核验</small></div>
+      </div>
+      <ul class="flow-notes">
+        <li><b>切夜是原子的</b>：结论、时间线、事件列表、回放队列与角标一起切换，先停掉上一夜的播放与位置。</li>
+        <li><b>不直接比“相对底噪”</b>：夜晚弹层与口径说明都提示——换侧卧、换房间后这个数不可直接比较。</li>
+        <li><b>空 / 错状态有文案</b>：该类型无事件 → “没有检测到该类型事件。”；核验全完成 → 完成页 + “查看结果”；上传失败 → 本地保留续传。</li>
+        <li><b>隐私默认值</b>：只连家庭 NAS，不经过云端；只申请录音必需的三项权限；数据页说明存在哪、怎么删。</li>
+      </ul>
+    </article>
+  </section>
+
+  <!-- ================= 06 界面清单 ================= -->
+  <section class="sec" id="screens">
+    <div class="sec-head">
+      <span class="sec-no">06</span>
+      <h2>界面与弹层清单</h2>
+      <p class="sec-lede">每个界面只承担一个目标；“原型”列的链接可以直接打开对应界面或状态。</p>
+    </div>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead>
+          <tr><th>界面 / 弹层</th><th>目标</th><th>关键内容</th><th>主操作</th><th>原型</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>今晚 · 录音主控<span class="sub">Tab 1 · 首屏</span></td>
+            <td>一枚按钮完成从开录到看报告</td>
+            <td>状态标签、计时、呼吸环、引导语、开录前 3 件事</td>
+            <td>开始录音 / 取消开录 / 停止并保存 / 分析这一晚 / 看报告</td>
+            <td class="nowrap"><a class="go go--sm" href="index.html#/tonight">打开</a></td>
+          </tr>
+          <tr>
+            <td>今晚 · 上一晚卡片</td>
+            <td>用最少信息回顾昨晚并直达</td>
+            <td>64 柱密度缩略、鼾声占比 / 间隙 / 梦话 / 底噪、95 / 95 段已上传</td>
+            <td>先听 12 段 · 看报告</td>
+            <td class="nowrap"><a class="go go--sm" href="index.html#/tonight">打开</a></td>
+          </tr>
+          <tr>
+            <td>夜间报告<span class="sub">Tab 2</span></td>
+            <td>3 秒回答“昨晚怎么样”</td>
+            <td>19.4% 占比环、三格指标、质量行、核验进度卡、可拖时间线、事件五筛选、怎么读</td>
+            <td>开始核验 · 拖时间线 · 点事件试听</td>
+            <td class="nowrap"><a class="go go--sm" href="index.html#/report">打开</a></td>
+          </tr>
+          <tr>
+            <td>事件弹层<span class="sub">底部弹层</span></td>
+            <td>试听并判定单条事件</td>
+            <td>42 柱波形、播放键与计时、2×2 参数格（相对底噪 / 置信度 / LF / HF）、判据、判对 / 判错</td>
+            <td>判对 / 判错（选类型）/ 在整夜回放中定位</td>
+            <td class="nowrap"><a class="go go--sm" href="index.html#/report">点任一事件</a></td>
+          </tr>
+          <tr>
+            <td>核验队列与完成页</td>
+            <td>3 分钟过完 12 段最不确定的</td>
+            <td>“第 n / 12 段”、自动播放、判对 / 判错、完成页（判对 9 · 判错 3）</td>
+            <td>判对 / 判错 → 自动下一条 → 完成</td>
+            <td class="nowrap"><a class="go go--sm" href="index.html#/report?verify=1">打开队列</a></td>
+          </tr>
+          <tr>
+            <td>整夜回放<span class="sub">Tab 3</span></td>
+            <td>不翻 95 个分段也能听</td>
+            <td>墙钟与分段、整夜轨道、模式切换、三键、增益五档、自动接段、这一刻附近</td>
+            <td>播放 · 上一 / 下一事件 · 按时间跳转</td>
+            <td class="nowrap"><a class="go go--sm" href="index.html#/listen">打开</a></td>
+          </tr>
+          <tr>
+            <td>按时间跳转<span class="sub">底部弹层</span></td>
+            <td>精确落到某个 5 分钟分段</td>
+            <td>9 个小时胶囊（23–07）+ 当前小时 12 个分段，圆点标注有声音 / 间隙</td>
+            <td>点分段 → 以“按时间”模式落下并暂停</td>
+            <td class="nowrap"><a class="go go--sm" href="index.html#/listen">回放页 → 按时间跳转</a></td>
+          </tr>
+          <tr>
+            <td>夜晚切换<span class="sub">底部弹层</span></td>
+            <td>三晚之间对照</td>
+            <td>第 1–3 夜：日期、方案、时长、间隙 / 梦话、鼾声占比</td>
+            <td>选择夜晚（全局生效）</td>
+            <td class="nowrap"><a class="go go--sm" href="index.html#/report">报告页右上角</a></td>
+          </tr>
+          <tr>
+            <td>我的<span class="sub">Tab 4</span></td>
+            <td>NAS、录音、外观、数据与免责</td>
+            <td>连接状态、WebDAV、两个开关、测试连接、参数、主题、导出链接、重置</td>
+            <td>测试连接 · 切主题 · 导出 · 重置核验</td>
+            <td class="nowrap"><a class="go go--sm" href="index.html#/me">打开</a></td>
+          </tr>
+          <tr>
+            <td>判定规则与口径<span class="sub">底部弹层</span></td>
+            <td>把“怎么算的、怎么读”说清楚</td>
+            <td>怎么判定 5 条、怎么读 4 条、就医提示</td>
+            <td>阅读</td>
+            <td class="nowrap"><a class="go go--sm" href="index.html#/me">我的 → 判定规则</a></td>
+          </tr>
+          <tr>
+            <td>开录前确认<span class="sub">首次弹层</span></td>
+            <td>开录前一次确认三项权限</td>
+            <td>麦克风 / 通知 / 忽略电池优化，各一句用途说明</td>
+            <td>全部允许并开始 · 暂不允许</td>
+            <td class="nowrap"><a class="go go--sm" href="index.html#/tonight">今晚页点开始录音</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ================= 07 交互规范 ================= -->
+  <section class="sec" id="rules">
+    <div class="sec-head">
+      <span class="sec-no">07</span>
+      <h2>交互规范速查</h2>
+      <p class="sec-lede">给设计与实现共用的一套硬约束：手能到、反馈清楚、四种状态都有交代。</p>
+    </div>
+    <div class="rules-grid">
+      <article class="card rule-card">
+        <h3>拇指热区</h3>
+        <div class="thumb-wrap">
+          <svg width="132" height="252" viewBox="0 0 150 286" role="img" aria-label="手机屏幕拇指热区示意">
+            <rect x="25" y="6" width="100" height="274" rx="22" fill="var(--surface-2)" stroke="var(--line-2)" stroke-width="1.5"/>
+            <rect x="33" y="18" width="84" height="54" rx="8" fill="none" stroke="var(--line)" stroke-dasharray="3 4"/>
+            <g font-family="var(--font-sans)" font-size="9.5" text-anchor="middle">
+              <text x="75" y="48" fill="var(--faint)">难够到 · 只放标题 / 切换</text>
+              <text x="75" y="132" fill="var(--faint)">双手区 · 列表与内容</text>
+            </g>
+            <rect x="33" y="166" width="84" height="98" rx="12" fill="color-mix(in srgb, var(--accent) 16%, transparent)" stroke="color-mix(in srgb, var(--accent) 55%, transparent)" stroke-width="1.2"/>
+            <circle cx="75" cy="196" r="15" fill="var(--accent)"/>
+            <path d="M70 196l12 0M70 190l0 12M80 190l0 12" stroke="var(--accent-ink)" stroke-width="0" />
+            <path d="M70.5 189.5v12.5l3-2.8 2.3 5 2.2-1-2.3-4.9 4.2-.2z" fill="var(--accent-ink)"/>
+            <g font-family="var(--font-sans)" font-size="9.5" text-anchor="middle" fill="var(--accent-strong)">
+              <text x="75" y="230">单手拇指区</text>
+              <text x="75" y="244">播放 · 上一 / 下一事件 · 开始</text>
+            </g>
+            <rect x="55" y="271" width="40" height="4" rx="2" fill="var(--line-2)"/>
+          </svg>
+          <div class="thumb-legend">
+            <span><i></i>主按钮：屏幕下 1/3</span>
+            <span><i class="dim"></i>拇指舒适区：y 166–264</span>
+            <span><i class="line"></i>顶部：只放标题与低频入口</span>
+          </div>
+        </div>
+        <ul style="margin-top:14px">
+          <li>可点目标 <b>≥ 44×44 px</b>，播放键 68 px；相邻目标间距 ≥ 8 px。</li>
+          <li>列表<b>整行可点</b>，行尾图标只是提示，不要求精准命中。</li>
+          <li>时间线与轨道 <b>touch-action: none</b>，只在图表区域捕获拖动，不拖累整页滚动。</li>
+        </ul>
+      </article>
+      <article class="card rule-card">
+        <h3>反馈与动效</h3>
+        <ul>
+          <li><b>页面切换</b> 200 ms 淡入 + 上移 6 px；不用的页面保持挂载，回来时滚动位置还在。</li>
+          <li><b>底部弹层</b> 340 ms 上滑，<b>手柄可下拉关闭</b>；点遮罩、X、Esc 同样关闭。</li>
+          <li><b>Toast</b> 2.3 s；弹层打开时移到顶部，避免挡住判定按钮与统计。</li>
+          <li><b>录音中</b> 呼吸环 90 ms 刷新；判定后停留 620 ms 再自动下一条。</li>
+          <li><b>进度与状态</b> 文案优先于转圈：分析中写“读取 95 个分段…”，测试连接写“测试中…”。</li>
+          <li>全部动效尊重 <b>prefers-reduced-motion</b>。</li>
+        </ul>
+      </article>
+      <article class="card rule-card">
+        <h3>四种状态都要有交代</h3>
+        <div class="states">
+          <div class="state-row"><b>加载</b><span>分析中：按钮 spinner + <em>“读取 95 个分段…”</em>，呼吸环放慢；测试连接：按钮转“测试中…”。</span></div>
+          <div class="state-row"><b>空</b><span>该类型无事件：<em>“没有检测到该类型事件。”</em>；核验全完成：完成页 + “查看结果”。</span></div>
+          <div class="state-row"><b>错误</b><span>上传失败：本地保留、状态行变待传；音频不可用：进度动画兜底；连接失败：toast + “未连接”。</span></div>
+          <div class="state-row"><b>边界</b><span>跨零点统一墙钟；95 段分 9 个小时；131 段鼾声分页 30 条 + “显示更多”；录音中仍可切 Tab 查看报告。</span></div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ================= 08 口径与分工 ================= -->
+  <section class="sec" id="copy">
+    <div class="sec-head">
+      <span class="sec-no">08</span>
+      <h2>统一口径，以及和网页端的分工</h2>
+      <p class="sec-lede">App 与网页原型读同一份数据、用同一套口径；区别只在“谁承担每天的打开”。</p>
+    </div>
+    <div class="copy-grid">
+      <article class="card copy-card">
+        <h3>不能漂移的口径</h3>
+        <ul>
+          <li><b>时间一律墙钟</b>：界面写 01:42，不写“从开录算起”；原始 offset 仍在 events.csv。</li>
+          <li><b>“段”是合并后的单位</b>：同类型、间隔 ≤1.2 秒的事件合并成一段；131 段不等于 131 次呼吸事件。</li>
+          <li><b>“疑似间隙”不是呼吸暂停、不是 AHI</b>：鼾声结束后安静 8–45 秒、再出现下一次声音，只是值得回听的候选。</li>
+          <li><b>置信度 0–1</b>：0 = 刚好压线，1 = 离门槛很远；<b>相对底噪</b>不可跨房间、跨夜直接比较。</li>
+          <li><b>增益只影响听感</b>：clips 峰值统一归一到 −3 dBFS；报告数值仍是原始测量。</li>
+          <li><b>医疗边界</b>：不是诊断；出现憋醒、白天嗜睡、晨起头痛或床伴看到呼吸停顿，请做 HSAT / PSG。</li>
+        </ul>
+      </article>
+      <div class="tbl-wrap">
+        <table class="tbl" style="min-width:520px">
+          <thead>
+            <tr><th>能力</th><th>App（主入口）</th><th>网页端（保留）</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>录音控制</td><td><span class="tag-ok">主入口</span> 完整状态机 + 前台通知</td><td><span class="tag-no">对照</span> 仅保留，不再迭代</td></tr>
+            <tr><td>报告阅读</td><td>单列、结论先行、可拖时间线</td><td>大屏密度图 + 完整表格（report.html）</td></tr>
+            <tr><td>事件核验</td><td>弹层逐条 + 自动下一条</td><td>表格进度，适合桌面批量核对</td></tr>
+            <tr><td>整夜回放</td><td>跳过安静连播 + 拇指区三键</td><td>整夜时间轴 + 5 分钟分段（listen.html）</td></tr>
+            <tr><td>夜晚列表</td><td>右上角“第 N 夜”弹层</td><td>NAS 首页列表（nas.html）</td></tr>
+            <tr><td>导出与分享</td><td>CSV / JSON；摘要卡片（P1）</td><td>打印、归档、发给医生</td></tr>
+            <tr><td>设置</td><td>NAS、主题、录音参数、重置</td><td>只读</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 09 落地路线 ================= -->
+  <section class="sec" id="roadmap">
+    <div class="sec-head">
+      <span class="sec-no">09</span>
+      <h2>落地路线：先跑通闭环，再谈优化</h2>
+      <p class="sec-lede">复用现有 Java 录音服务与 Python 分析，不在端上重写算法；App 的增量主要是界面、NAS 只读 API 与核验标签回写。</p>
+    </div>
+    <div class="road-grid">
+      <article class="card road-card is-p0">
+        <div class="road-top"><b>P0 · MVP</b><span>4–6 周（估算）</span></div>
+        <h3>WebView 壳 + NAS 只读 API</h3>
+        <p>让 4 个 Tab 在真机上跑通 F1–F5，界面按本原型实现，状态桥接现有录音服务。</p>
+        <ul>
+          <li>Android 壳（Kotlin + WebView）承载原型全部界面，桥接录音状态与权限</li>
+          <li>NAS 补只读 API：夜晚列表、summary、events、clips、整夜流、标签回写</li>
+          <li>核验标签 POST 回 NAS，写 labels.csv 并回传进度</li>
+          <li>“我的”：NAS 地址、自动上传、成功后删本地、测试连接</li>
+        </ul>
+        <pre class="code">GET  /api/nights               → 夜晚列表（摘要）
+GET  /api/nights/{id}          → summary.json
+GET  /api/nights/{id}/events   → events.csv → JSON
+GET  /api/clips/{id}/{name}.wav → 片段（Range）
+GET  /api/nights/{id}/stream?from=&amp;gain=
+                               → 整夜流（16-bit 限幅）
+POST /api/nights/{id}/labels   → { key, verdict, label }
+<em>鉴权：仅局域网 + 设备配对 Token；外网走 VPN。</em></pre>
+      </article>
+      <article class="card road-card">
+        <div class="road-top"><b>P1 · 体验</b><span>+3–4 周（估算）</span></div>
+        <h3>离线、通知与趋势</h3>
+        <p>把“每天愿意打开”变成习惯：不用等网络、不用想结果什么时候出来。</p>
+        <ul>
+          <li>本地缓存摘要与已下载片段，弱网可回看</li>
+          <li>“报告已生成”通知，点通知直达报告</li>
+          <li>核验进度与夜晚列表多端同步（设备 ID 或账号）</li>
+          <li>三晚以上趋势与周报（鼾声占比、间隙次数、底噪）</li>
+          <li>分享摘要卡片（固定带免责声明）给医生</li>
+        </ul>
+      </article>
+      <article class="card road-card">
+        <div class="road-top"><b>P2 · 深化</b><span>按标签质量排期</span></div>
+        <h3>从启发式到数据驱动</h3>
+        <p>等真实的人工标签足够多，再做分类器的升级；不提前承诺“越用越准”。</p>
+        <ul>
+          <li>端侧轻量分析：早上先出粗结果，NAS 精算后校准</li>
+          <li>累计 ≥100 条人工标签后训练分类器，与启发式融合</li>
+          <li>接入血氧设备时再评估“疑似间隙”的口径升级</li>
+          <li>iOS 评估后台录音与锁屏保活（AVAudioSession 限制）</li>
+        </ul>
+      </article>
+    </div>
+
+    <h3 style="margin: 30px 0 0; font-size: 17px; letter-spacing: -.015em">验收清单</h3>
+    <div class="check-grid">
+      <span>390×844 下单手走通 F1–F5，全程无横向滚动</span>
+      <span>任意页面 ≤ 2 次点击回到“今晚”或“回放”</span>
+      <span>首屏 1 秒内可见今晚状态与唯一主按钮</span>
+      <span>12 段核验无需滚动弹层即可判对；判错必须选类型</span>
+      <span>跳过安静可从任意时刻进入，并显示 151 段队列位置</span>
+      <span>拖动时间线 / 轨道不触发页面滚动</span>
+      <span>切换夜晚后报告、回放、角标同步，不残留上一夜播放</span>
+      <span>音频不可用时进度动画兜底，不白屏、不卡死</span>
+      <span>深 / 浅主题对比度达标；prefers-reduced-motion 生效</span>
+      <span>无外链资源，断网也能打开原型与说明页</span>
+    </div>
+  </section>
+
+  <!-- ================= 10 风险 ================= -->
+  <section class="sec" id="risks">
+    <div class="sec-head">
+      <span class="sec-no">10</span>
+      <h2>待确认与风险</h2>
+      <p class="sec-lede">五件需要在排期前拍板的事；其余实现细节都可在 P0 内消化。</p>
+    </div>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th>风险 / 待确认</th><th>等级</th><th>建议应对</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>NAS API 的鉴权与暴露面</td>
+            <td><span class="tag-no">中</span></td>
+            <td>仅局域网 + 设备配对 Token；外网访问走 WireGuard / Tailscale，端口不映射公网。</td>
+          </tr>
+          <tr>
+            <td>移动网络下整夜流的流量与增益限幅</td>
+            <td><span class="tag-no">中</span></td>
+            <td>默认“跳过安静”只拉片段；整夜流仅在 Wi-Fi 预取，服务端限幅防削波。</td>
+          </tr>
+          <tr>
+            <td>核验标签的存储格式与后续复用</td>
+            <td><span class="tag-ok">低</span></td>
+            <td>先落 labels.csv（night, key, verdict, label, ts），key 与 events.csv 的行键对齐。</td>
+          </tr>
+          <tr>
+            <td>iOS 后台录音与锁屏保活</td>
+            <td><span class="tag-no">中</span></td>
+            <td>P0 只交付 Android；iOS 单独评估 AVAudioSession 与后台模式限制后再排期。</td>
+          </tr>
+          <tr>
+            <td>“疑似间隙”被误读为 AHI</td>
+            <td><span class="tag-no">中</span></td>
+            <td>全端统一措辞；报告、分享卡片、导出文件固定免责声明，不出现“呼吸暂停指数”。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>本方案为产品设计参考，具体实施请结合公司合规与法务要求确认。</span>
+    <span>good_sleep · 原型说明 v2.0 · 示例数据为合成夜（12.16 → 12.17）；片段来自 analyze/sample-report</span>
+  </footer>
+</main>
+
+<script>
+  (function () {
+    var KEY = 'gs-proto-theme';
+    document.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+        document.documentElement.dataset.theme = next;
+        try { localStorage.setItem(KEY, next); } catch (e) {}
+      });
+    });
+  })();
+</script>
+</body>
+</html>

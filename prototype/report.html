@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>夜间声音报告 · 12.16 → 12.17 · good_sleep</title>
+<meta name="description" content="整夜录音的声音事件报告：鼾声、梦话、咳嗽与疑似呼吸间隙。本地分析，不是诊断。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d0c0a'/%3E%3Cellipse cx='16' cy='19' rx='10' ry='4.5' fill='none' stroke='%23d8a253' stroke-width='1.6'/%3E%3Cpath d='M7 19c3 0 3-4 6-4s3 4 6 4 3-4 6-4' fill='none' stroke='%23d8a253' stroke-width='1.6'/%3E%3C/svg%3E">
+<script>try{var t=localStorage.getItem('gs-proto-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="proto.css">
+</head>
+<body data-page="report">
+<a class="skip" href="#events">跳到事件核验</a>
+
+<div class="page">
+  <aside class="rail">
+    <div class="rail-top">
+      <a class="wordmark" href="index.html"><i></i>good_sleep</a>
+      <button class="iconbtn" data-theme-toggle aria-label="切换明暗主题" title="切换明暗主题">
+        <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4">
+          <circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 0 0 0 14z" fill="currentColor" stroke="none"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="rail-night">
+      <p class="kicker">Night 03 / 03</p>
+      <div class="rail-date">12.16 → 12.17</div>
+      <p class="rail-meta">23:12 – 07:04<br>7 小时 52 分 · 95 段<br><span class="mono">session-20261216-231204</span></p>
+    </div>
+
+    <nav class="rail-nav" aria-label="报告章节">
+      <a href="#timeline" class="on">整夜时间线 <b>95 段</b></a>
+      <a href="#events">事件核验 <b>12</b></a>
+      <a href="#method">判定说明 <b>03</b></a>
+    </nav>
+
+    <div class="rail-legend" aria-label="图例">
+      <span class="legend-row"><i style="background:var(--snore)"></i>鼾声 <b id="lgSnore">131</b></span>
+      <span class="legend-row"><i style="background:var(--talk)"></i>梦话 <b id="lgTalk">7</b></span>
+      <span class="legend-row"><i style="background:var(--cough)"></i>咳嗽 <b id="lgCough">4</b></span>
+      <span class="legend-row"><i style="background:var(--gap)"></i>疑似间隙 <b id="lgGap">9</b></span>
+    </div>
+
+    <div class="rail-actions">
+      <a href="listen.html">整夜回放</a>
+      <a href="../analyze/sample-report/events.csv">events.csv</a>
+      <a href="../analyze/sample-report/summary.json">summary.json</a>
+    </div>
+
+    <p class="rail-note">只做声音记录与候选整理，不是诊断，也不是 AHI。有憋醒、白天嗜睡或床伴观察到呼吸停顿时，请做 HSAT / PSG。</p>
+  </aside>
+
+  <main class="main">
+    <header class="hero">
+      <div class="hero-copy">
+        <p class="kicker">Night 03 / 03 · 基线复测 · 侧卧</p>
+        <h1>12月16日 → 12月17日</h1>
+        <p class="sub">23:12 开始 · 07:04 停止 · 7 小时 52 分 · 分析于 07:41</p>
+      </div>
+      <div class="hero-actions">
+        <a class="btn btn--primary" href="listen.html">
+          <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6L13 8z" fill="currentColor"/></svg>
+          整夜回放
+        </a>
+        <div class="links">
+          <a href="../analyze/sample-report/events.csv">事件 CSV</a>
+          <a href="../analyze/sample-report/summary.json">参数快照</a>
+        </div>
+      </div>
+    </header>
+
+    <div class="quality">
+      <span><i class="dot ok"></i>音频源 <b>UNPROCESSED</b></span>
+      <span><i class="dot ok"></i>分段 <b>95</b></span>
+      <span>削波 <b>0 秒</b></span>
+      <span>分析于 <b>07:41</b></span>
+      <span style="margin-left:auto"><i class="dot ok"></i>录音电平正常 · 底噪 −64.8 dBFS</span>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <p class="kicker">录音时长</p>
+        <span class="v" id="stDur">7:52</span>
+        <p>23:12 – 07:04</p>
+      </div>
+      <div class="stat">
+        <p class="kicker">鼾声占比</p>
+        <span class="v" id="stSnore">19.4<small>%</small></span>
+        <p id="stSnoreSub">1 小时 32 分 · 131 段</p>
+      </div>
+      <div class="stat">
+        <p class="kicker">疑似间隙</p>
+        <span class="v" id="stGap">9<small>次</small></span>
+        <p id="stGapSub">最长 24.1 秒</p>
+      </div>
+      <div class="stat">
+        <p class="kicker">梦话</p>
+        <span class="v" id="stTalk">7<small>段</small></span>
+        <p id="stTalkSub">共 56 秒</p>
+      </div>
+      <div class="stat">
+        <p class="kicker">待核验</p>
+        <span class="v" id="stAudit">12<small>段</small></span>
+        <p id="stAuditSub">置信度最低，先听这些</p>
+      </div>
+      <div class="stat">
+        <p class="kicker">底噪</p>
+        <span class="v">−64.8</span>
+        <p>dBFS · 正常房间范围</p>
+      </div>
+    </div>
+
+    <section class="block" id="timeline">
+      <div class="block-head">
+        <div>
+          <p class="kicker">01 · Timeline</p>
+          <h2>整夜时间线</h2>
+        </div>
+        <p class="sub">每根竖线是一分钟，越亮该分钟鼾声越多；灰带是疑似呼吸间隙。悬停读数，点击锁定时刻。</p>
+      </div>
+      <div class="panel timeline-host" id="timelinePanel">
+        <div id="timelineChart"></div>
+        <div class="tl-tip" id="tlTip" role="status" aria-live="polite"></div>
+      </div>
+      <div class="legend">
+        <span><i style="background:var(--snore)"></i>鼾声密度</span>
+        <span><i style="background:var(--talk)"></i>梦话</span>
+        <span><i style="background:var(--cough)"></i>咳嗽</span>
+        <span><i style="background:var(--gap);opacity:.55"></i>疑似间隙</span>
+        <span style="margin-left:auto">横轴时间取自手机时钟</span>
+      </div>
+      <p class="timeline-note">间隙只用声音判定：鼾声结束后 8–45 秒安静，再出现下一次声音。无声的低通气无法从音频里区分，所以它只是“值得回听”的候选。</p>
+    </section>
+
+    <section class="block" id="events">
+      <div class="block-head console-head">
+        <div>
+          <p class="kicker">02 · Evidence</p>
+          <h2>事件核验</h2>
+          <p class="sub">分类是启发式。先听置信度最低的 12 段，标签对不对以回放为准。</p>
+        </div>
+        <div class="audit-meter">
+          <span>已核验</span>
+          <div class="track"><i id="auditFill"></i></div>
+          <b id="auditCount">0 / 12</b>
+          <button class="reset" id="auditReset" type="button">重置</button>
+        </div>
+      </div>
+
+      <div class="tabs" role="tablist" aria-label="事件类型" id="tabs">
+        <button class="tab" role="tab" data-tab="audit" aria-selected="true">待核验 <b>12</b></button>
+        <button class="tab" role="tab" data-tab="snore" aria-selected="false">鼾声 <b>131</b></button>
+        <button class="tab" role="tab" data-tab="talk" aria-selected="false">梦话 <b>7</b></button>
+        <button class="tab" role="tab" data-tab="cough" aria-selected="false">咳嗽 <b>4</b></button>
+        <button class="tab" role="tab" data-tab="gap" aria-selected="false">间隙 <b>9</b></button>
+      </div>
+
+      <div id="eventBody" role="tabpanel"></div>
+      <p class="tab-note" id="tabNote"></p>
+    </section>
+
+    <section class="block" id="method">
+      <div class="block-head">
+        <div>
+          <p class="kicker">03 · Method</p>
+          <h2>判定与口径</h2>
+        </div>
+        <p class="sub">所有阈值都在 config.py，可用 --config 覆盖；换参数不改变原始录音。</p>
+      </div>
+      <div class="method">
+        <div>
+          <h3>怎么判定</h3>
+          <ul>
+            <li><b>事件触发</b>：局部底噪 + 8 dB，绝对下限 −72 dBFS；0.4 秒内的间隙合并。底噪按 10 秒窗的 10 分位取，每分钟平滑。</li>
+            <li><b>鼾声</b>：低频 &lt;500 Hz 占比 ≥45%，高频 &gt;2 kHz ≤45%，过零率低，频谱平坦度 ≤0.22。</li>
+            <li><b>梦话</b>：1.5–20 秒，过零率 0.035–0.35，质心 400–4500 Hz，平坦度 ≥0.07。</li>
+            <li><b>咳嗽 / 短促声</b>：≤0.9 秒的宽带爆发，高频占比 ≥50%、过零率 ≥0.25、平坦度 ≥0.15。</li>
+            <li><b>合并成段</b>：同类型、间隔 ≤1.2 秒的事件算一次；表中的“段”是合并后的数，原始事件仍在 events.csv。</li>
+          </ul>
+        </div>
+        <div>
+          <h3>怎么读</h3>
+          <ul>
+            <li><b>置信度</b>：判定规则里最贴近门槛的一项的余量，按该特征的尺度归一。0 = 刚好压线，1 = 离门槛很远。低置信度优先回听。</li>
+            <li><b>相对底噪</b>：事件响度减去当晚局部底噪，不是绝对音量；换房间、换摆位后不可直接比较这个数。</li>
+            <li><b>片段增益</b>：clips 已把峰值归一到 −3 dBFS，只为人耳听清；表内数值仍是原始测量值。</li>
+            <li><b>不是诊断</b>：没有血氧就无法区分低通气与安静；床伴的鼾声也会被算进来。</li>
+          </ul>
+          <div class="disclaimer">
+            <strong>如果出现憋醒、白天嗜睡、晨起头痛，或床伴看到呼吸停顿</strong>，直接做 HSAT / PSG，把这份报告和 clips 带给医生。这个工具的价值是让就诊时有证据。
+          </div>
+          <div class="files">
+            <a href="../analyze/sample-report/events.csv">events.csv</a>
+            <a href="../analyze/sample-report/summary.json">summary.json</a>
+            <a href="../analyze/sample-report/summary.md">summary.md</a>
+            <a href="listen.html">listen.html</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <span>good_sleep · 本地分析 · 无云端上传</span>
+      <span>UI 原型 v1 · 数据为合成夜，回放片段来自 sample-report</span>
+    </footer>
+  </main>
+</div>
+
+<div class="player" id="player" hidden aria-label="片段播放器">
+  <button class="play" aria-label="播放">
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6L13 8z" fill="currentColor"/></svg>
+  </button>
+  <div class="player-main">
+    <div class="player-line">
+      <span class="player-title"></span>
+      <span class="player-time"><span class="cur">0:00</span> / <span class="of">0:00</span></span>
+    </div>
+    <input type="range" min="0" max="1000" value="0" aria-label="播放进度">
+  </div>
+  <button class="iconbtn iconbtn--sm" data-close aria-label="关闭播放器">
+    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" stroke="currentColor" stroke-width="1.5"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+  </button>
+  <audio preload="metadata"></audio>
+</div>
+
+<script src="proto.js"></script>
+<script>
+(function () {
+  const P = window.Proto;
+  const N = P.NIGHT;
+  const night = P.night;
+  const stats = night.stats;
+
+  const PLAY = '<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.3v9.4L13 8z" fill="currentColor"/></svg>';
+  const CHECK = '<svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3.5 8.4l3 3 6-6.4"/></svg>';
+
+  const TAB_NOTE = {
+    audit: '置信度 = 判定规则里最贴近门槛的一项的余量，0 表示刚好压线。逐条回听，把“标签 / 实际听到的”记下来；攒够 100 条再换数据驱动的分类器。',
+    snore: '判据：低频 <500 Hz ≥45%、高频 >2 kHz ≤45%、过零率低、平坦度 ≤0.22。间隔 ≤1.2 秒的短事件合并成一段，所以一次鼾声可能是一行长段。',
+    talk: '1.5–20 秒，过零率 0.035–0.35，质心 400–4500 Hz，平坦度 ≥0.07。梦话识别是启发式，过短的“人声”可能只是床响。',
+    cough: '≤0.9 秒的宽带爆发：高频占比 ≥50%、过零率 ≥0.25、平坦度 ≥0.15。以低频为主的短声归鼾声或噪声，听到低沉“呼噜”就是判错了。',
+    gap: '规则：鼾声结束 → 8–45 秒安静（峰值不超过底噪 +5 dB）→ 下一次声音。这是候选，不是 AHI；没有血氧时，无声的低通气/中枢性事件无法区分。'
+  };
+
+  const TAB_LABEL = { audit: '待核验', snore: '鼾声', talk: '梦话', cough: '咳嗽', gap: '间隙' };
+
+  /* ---- stats ---- */
+  document.getElementById('stDur').textContent = P.span(stats.duration).replace(/:00$/, '');
+  document.getElementById('stSnore').innerHTML = stats.snorePct.toFixed(1) + '<small>%</small>';
+  document.getElementById('stSnoreSub').textContent = P.humanDuration(stats.snoreS) + ' · ' + stats.snoreEpisodes + ' 段';
+  document.getElementById('stGap').innerHTML = stats.gaps + '<small>次</small>';
+  document.getElementById('stGapSub').textContent = '最长 ' + stats.longestGap + ' 秒';
+  document.getElementById('stTalk').innerHTML = stats.talkEpisodes + '<small>段</small>';
+  document.getElementById('stTalkSub').textContent = '共 ' + Math.round(stats.talkS) + ' 秒';
+  document.getElementById('stAudit').innerHTML = stats.audit + '<small>段</small>';
+
+  document.getElementById('lgSnore').textContent = stats.snoreEpisodes;
+  document.getElementById('lgTalk').textContent = stats.talkEpisodes;
+  document.getElementById('lgCough').textContent = stats.coughEpisodes;
+  document.getElementById('lgGap').textContent = stats.gaps;
+
+  document.querySelectorAll('#tabs .tab').forEach(function (btn) {
+    btn.querySelector('b').textContent = {
+      audit: stats.audit,
+      snore: stats.snoreEpisodes,
+      talk: stats.talkEpisodes,
+      cough: stats.coughEpisodes,
+      gap: stats.gaps
+    }[btn.dataset.tab];
+  });
+
+  /* ---- timeline ---- */
+  const chartHost = document.getElementById('timelineChart');
+  const tip = document.getElementById('tlTip');
+  let pinned = null;
+  let keyBound = false;
+
+  function confClass(c) { return c < 0.55 ? 'low' : c < 0.75 ? 'mid' : ''; }
+
+  function drawTimeline() {
+    const w = Math.max(280, chartHost.clientWidth);
+    const padL = 46, padR = 8;
+    const plotW = w - padL - padR;
+    const D = N.duration;
+    const H = 158;
+    const x = function (t) { return padL + plotW * t / D; };
+    const bins = night.density;
+    const bw = plotW / bins.length;
+    const base = 110;
+    const maxSnore = 92;
+
+    let out = '<svg viewBox="0 0 ' + w + ' ' + H + '" width="' + w + '" height="' + H +
+      '" role="img" aria-label="整夜鼾声密度、梦话、咳嗽与疑似间隙的时间线">';
+
+    // density band + horizontal grid
+    out += '<rect x="' + padL + '" y="18" width="' + plotW + '" height="' + (base - 18) + '" fill="currentColor" opacity=".03"/>';
+    [0.25, 0.5, 0.75].forEach(function (f) {
+      const y = base - maxSnore * f;
+      out += '<line class="tl-grid" x1="' + padL + '" y1="' + y + '" x2="' + (padL + plotW) + '" y2="' + y + '"/>';
+    });
+
+    // hour grid + labels
+    const firstAbs = Math.ceil(N.startSec / 3600) * 3600;
+    for (let abs = firstAbs; abs <= N.startSec + D; abs += 3600) {
+      const t = abs - N.startSec;
+      const xh = x(t);
+      out += '<line class="tl-grid" x1="' + xh.toFixed(1) + '" y1="18" x2="' + xh.toFixed(1) + '" y2="140"/>';
+      let anchor = 'middle';
+      if (xh < padL + 16) anchor = 'start';
+      if (xh > padL + plotW - 16) anchor = 'end';
+      out += '<text class="tl-label" x="' + xh.toFixed(1) + '" y="11" text-anchor="' + anchor + '">' + P.wall(t, false) + '</text>';
+    }
+
+    // snore density bars
+    for (let i = 0; i < bins.length; i++) {
+      const sec = bins[i];
+      if (sec <= 0) continue;
+      const h = Math.max(1.4, maxSnore * Math.min(1, sec / 58));
+      const op = (0.3 + 0.7 * Math.min(1, sec / 42)).toFixed(2);
+      out += '<rect x="' + (padL + plotW * i / bins.length).toFixed(2) + '" y="' + (base - h).toFixed(1) +
+        '" width="' + Math.max(0.9, bw + 0.35).toFixed(2) + '" height="' + h.toFixed(1) +
+        '" fill="var(--snore)" opacity="' + op + '" rx=".4"/>';
+    }
+
+    // gap bands
+    night.gaps.forEach(function (g) {
+      const x0 = x(g.start), x1 = x(g.start + g.dur);
+      out += '<rect x="' + x0.toFixed(1) + '" y="18" width="' + Math.max(2, x1 - x0).toFixed(1) + '" height="122" fill="var(--gap)" opacity=".09"/>';
+      out += '<line x1="' + x0.toFixed(1) + '" y1="18" x2="' + x0.toFixed(1) + '" y2="140" stroke="var(--gap)" stroke-width="1" opacity=".45" stroke-dasharray="2 3"/>';
+      if (x1 - x0 > 26) {
+        out += '<text class="tl-label" x="' + ((x0 + x1) / 2).toFixed(1) + '" y="30" text-anchor="middle" fill="var(--gap)">' + Math.round(g.dur) + 's</text>';
+      }
+    });
+
+    // talk + cough ticks
+    night.events.forEach(function (e) {
+      if (e.kind === 'talk') {
+        out += '<rect x="' + x(e.start).toFixed(1) + '" y="116" width="' + Math.max(2, plotW * e.dur / D).toFixed(1) +
+          '" height="7" fill="var(--talk)" opacity=".85" rx=".5"/>';
+      } else if (e.kind === 'cough') {
+        out += '<rect x="' + x(e.start).toFixed(1) + '" y="129" width="' + Math.max(2, plotW * e.dur / D).toFixed(1) +
+          '" height="6" fill="var(--cough)" opacity=".9" rx=".5"/>';
+      }
+    });
+
+    // axis + row labels
+    out += '<line class="tl-axis" x1="' + padL + '" y1="' + base + '" x2="' + (padL + plotW) + '" y2="' + base + '"/>';
+    out += '<text class="tl-row-label" x="0" y="' + (base - 2) + '">鼾声密度</text>';
+    out += '<text class="tl-row-label" x="0" y="124">梦话</text>';
+    out += '<text class="tl-row-label" x="0" y="137">咳嗽</text>';
+    out += '<text class="tl-row-label" x="0" y="152">' + P.wall(0, false) + '</text>';
+    out += '<text class="tl-row-label" x="' + (padL + plotW) + '" y="152" text-anchor="end">' + P.wall(D, false) + '</text>';
+    out += '<text class="tl-label" x="' + (padL + plotW / 2) + '" y="152" text-anchor="middle" opacity=".7">每分钟鼾声秒数 · 0–60</text>';
+    out += '<g id="tlCursor" style="display:none"><line class="tl-cursor" y1="18" y2="140"/><circle class="tl-cursor-dot" cy="18" r="2.5"/></g>';
+    out += '</svg>';
+    chartHost.innerHTML = out;
+
+    bindTimeline(w, padL, plotW, D, H);
+  }
+
+  function bindTimeline(w, padL, plotW, D, H) {
+    const svg = chartHost.querySelector('svg');
+    const cursor = chartHost.querySelector('#tlCursor');
+    const cursorLine = cursor.querySelector('line');
+    const cursorDot = cursor.querySelector('circle');
+    if (!svg) return;
+
+    function point(evt) {
+      const r = svg.getBoundingClientRect();
+      const px = (evt.clientX - r.left) * (w / r.width);
+      const t = Math.max(0, Math.min(D, (px - padL) / plotW * D));
+      return { px: Math.max(padL, Math.min(padL + plotW, px)), t: t };
+    }
+
+    function show(evt, pin) {
+      const p = point(evt);
+      if (pin !== undefined) pinned = pin ? p : null;
+      const t = p.t;
+      const bin = Math.min(night.density.length - 1, Math.floor(t / 60));
+      const snoreS = Math.round(night.density[bin]);
+      const inMinute = function (e) { return e.start < (bin + 1) * 60 && e.start + e.dur > bin * 60; };
+      const talk = night.events.filter(function (e) { return e.kind === 'talk' && inMinute(e); }).length;
+      const cough = night.events.filter(function (e) { return e.kind === 'cough' && inMinute(e); }).length;
+      const gap = night.gaps.filter(function (g) { return g.start < (bin + 1) * 60 && g.start + g.dur > bin * 60; }).length;
+
+      cursor.style.display = '';
+      cursorLine.setAttribute('x1', p.px.toFixed(1));
+      cursorLine.setAttribute('x2', p.px.toFixed(1));
+      cursorDot.setAttribute('cx', p.px.toFixed(1));
+
+      const segs = ['鼾声 ' + snoreS + ' 秒'];
+      if (talk) segs.push('梦话 ' + talk);
+      if (cough) segs.push('咳嗽 ' + cough);
+      if (gap) segs.push('间隙 ' + gap);
+      tip.innerHTML = '<b>' + P.wall(t, false) + '</b><span>' + segs.join(' · ') + '</span>' +
+        '<a class="tip-link" href="listen.html?t=' + Math.round(t) + '">从这一刻开始回放</a>';
+      const panelLeft = tip.parentElement.getBoundingClientRect().left;
+      const hostLeft = chartHost.getBoundingClientRect().left;
+      tip.style.left = (hostLeft - panelLeft + Math.max(76, Math.min(w - 70, p.px))) + 'px';
+      tip.style.top = '34px';
+      tip.classList.add('on');
+    }
+
+    svg.addEventListener('mousemove', function (evt) { if (!pinned) show(evt); });
+    svg.addEventListener('mouseleave', function () {
+      if (pinned) return;
+      cursor.style.display = 'none';
+      tip.classList.remove('on');
+    });
+    svg.addEventListener('click', function (evt) {
+      if (pinned) {
+        pinned = null;
+        cursor.style.display = 'none';
+        tip.classList.remove('on');
+      } else {
+        show(evt, true);
+      }
+    });
+    if (!keyBound) {
+      keyBound = true;
+      document.addEventListener('keydown', function (evt) {
+        if (evt.key !== 'Escape' || !pinned) return;
+        pinned = null;
+        const c = document.getElementById('tlCursor');
+        if (c) c.style.display = 'none';
+        tip.classList.remove('on');
+      });
+    }
+  }
+
+  let rt = null;
+  window.addEventListener('resize', function () {
+    clearTimeout(rt);
+    rt = setTimeout(drawTimeline, 120);
+  });
+  drawTimeline();
+
+  /* ---- audit progress ---- */
+  const AUDIT_KEY = 'gs-proto-audit';
+  let heard = new Set();
+  try { heard = new Set(JSON.parse(sessionStorage.getItem(AUDIT_KEY) || '[]')); } catch (e) { /* ignore */ }
+  const auditIds = new Set(night.audit.map(function (e) { return e.kind + '@' + e.start; }));
+
+  function saveHeard() {
+    try { sessionStorage.setItem(AUDIT_KEY, JSON.stringify(Array.from(heard))); } catch (e) { /* ignore */ }
+  }
+
+  function updateAuditMeter() {
+    const done = Array.from(auditIds).filter(function (id) { return heard.has(id); }).length;
+    document.getElementById('auditCount').textContent = done + ' / ' + auditIds.size;
+    document.getElementById('auditFill').style.width = (done / auditIds.size * 100) + '%';
+    document.getElementById('stAudit').innerHTML = (auditIds.size - done) + '<small>段</small>';
+    document.getElementById('stAuditSub').textContent = done ? '已听 ' + done + ' / ' + auditIds.size : '置信度最低，先听这些';
+  }
+
+  document.addEventListener('gs:play', function (evt) {
+    const item = evt.detail;
+    const id = item.kind + '@' + item.start;
+    if (auditIds.has(id) && !heard.has(id)) {
+      heard.add(id);
+      saveHeard();
+      updateAuditMeter();
+      const row = document.querySelector('.ev-row[data-id="' + id + '"]');
+      if (row) row.classList.add('checked');
+    }
+  });
+
+  document.getElementById('auditReset').addEventListener('click', function () {
+    heard.clear();
+    saveHeard();
+    updateAuditMeter();
+    document.querySelectorAll('.ev-row.checked').forEach(function (r) { r.classList.remove('checked'); });
+  });
+
+  /* ---- tabs + tables ---- */
+  const body = document.getElementById('eventBody');
+  const note = document.getElementById('tabNote');
+  let activeTab = 'audit';
+  let limit = 40;
+
+  function rowHTML(e) {
+    const id = e.kind + '@' + e.start;
+    const checked = heard.has(id) ? ' checked' : '';
+    const lf = Math.round(e.lf * 100), hf = Math.round(e.hf * 100);
+    return '<div class="ev-row' + checked + '" data-id="' + id + '" role="button" tabindex="0" ' +
+      'aria-label="播放 ' + P.wall(e.start) + ' 的' + P.KIND_LABEL[e.kind] + '片段">' +
+      '<span class="ev-time">' + P.wall(e.start) + '</span>' +
+      '<span class="ev-type"><span class="tag ' + e.kind + '"><i></i>' + P.KIND_LABEL[e.kind] + '</span></span>' +
+      '<span class="ev-dur">' + e.dur.toFixed(1) + 's</span>' +
+      '<span class="ev-extra">+' + e.rel_db.toFixed(1) + ' dB<i>LF ' + lf + ' · HF ' + hf + '</i></span>' +
+      '<span class="ev-db"><span class="bar"><i style="width:' + Math.min(100, e.rel_db / 30 * 100).toFixed(0) + '%"></i></span>' +
+      '<b>+' + e.rel_db.toFixed(1) + '</b></span>' +
+      '<span class="ev-spectrum">' +
+      '<span>LF <span class="bar"><i style="width:' + lf + '%"></i></span>' + lf + '</span>' +
+      '<span>HF <span class="bar"><i style="width:' + hf + '%"></i></span>' + hf + '</span></span>' +
+      '<span class="ev-conf"><span class="track"><i class="' + confClass(e.conf) + '" style="width:' + (e.conf * 100).toFixed(0) + '%"></i></span>' +
+      '<b>' + e.conf.toFixed(2) + '</b></span>' +
+      '<span class="ev-play" aria-hidden="true">' + PLAY + '</span>' +
+      '</div>';
+  }
+
+  function gapHTML(g) {
+    const width = Math.max(6, g.dur / 27 * 100);
+    return '<div class="gap-row" data-gap="' + g.start + '">' +
+      '<span class="gap-time ev-time">' + P.wall(g.start) + '</span>' +
+      '<span class="gap-bar"><i style="width:' + width.toFixed(0) + '%"></i><span>' + Math.round(g.dur) + 's 安静</span></span>' +
+      '<span class="gap-dur">' + g.dur.toFixed(1) + 's</span>' +
+      '<span class="gap-after"><i></i>' + P.KIND_LABEL[g.after] + '</span>' +
+      '<span class="ev-conf"><span class="track"><i class="' + confClass(g.conf) + '" style="width:' + (g.conf * 100).toFixed(0) + '%"></i></span><b>' + g.conf.toFixed(2) + '</b></span>' +
+      '<span class="ev-play" role="button" tabindex="0" aria-label="播放间隙片段">' + PLAY + '</span>' +
+      '</div>';
+  }
+
+  function eventsFor(tab) {
+    if (tab === 'audit') return night.audit.slice().sort(function (a, b) { return a.conf - b.conf; });
+    return night.events.filter(function (e) { return e.kind === tab; }).sort(function (a, b) { return a.start - b.start; });
+  }
+
+  function renderGaps() {
+    return '<div class="gap-head"><span>开始</span><span>安静区间</span><span>时长</span><span>之后</span><span>置信度</span><span>回放</span></div>' +
+      night.gaps.slice().sort(function (a, b) { return a.start - b.start; }).map(gapHTML).join('');
+  }
+
+  function renderTab(tab, keepLimit) {
+    activeTab = tab;
+    if (!keepLimit) limit = 40;
+    document.querySelectorAll('#tabs .tab').forEach(function (btn) {
+      btn.setAttribute('aria-selected', btn.dataset.tab === tab ? 'true' : 'false');
+    });
+    document.getElementById('auditReset').hidden = tab !== 'audit';
+    note.textContent = TAB_NOTE[tab];
+
+    if (tab === 'gap') {
+      body.innerHTML = renderGaps();
+      bindGapRows();
+      return;
+    }
+
+    const all = eventsFor(tab);
+    const rows = all.slice(0, limit);
+    body.innerHTML = '<div class="ev-head"><span>时间</span><span>类型</span><span>时长</span>' +
+      '<span>相对底噪</span><span>低频 / 高频</span><span>置信度</span><span>回放</span></div>' +
+      (rows.length ? rows.map(rowHTML).join('') : '<p class="empty-row">没有检测到该类型事件。</p>') +
+      (all.length > limit ? '<button class="more" id="moreRows" type="button">显示更多（剩余 ' + (all.length - limit) + ' 段）</button>' : '');
+    const more = document.getElementById('moreRows');
+    if (more) more.addEventListener('click', function () { limit += 40; renderTab(tab, true); });
+    bindEventRows();
+  }
+
+  function playEvent(e) {
+    P.Player.open(e, P.KIND_LABEL[e.kind] + ' · ' + P.span(e.dur));
+  }
+
+  function bindEventRows() {
+    body.querySelectorAll('.ev-row').forEach(function (row) {
+      const id = row.dataset.id;
+      const ev = night.events.find(function (e) { return e.kind + '@' + e.start === id; });
+      if (!ev) return;
+      row.addEventListener('click', function () { playEvent(ev); });
+      row.addEventListener('keydown', function (evt) {
+        if (evt.key === 'Enter' || evt.key === ' ') {
+          evt.preventDefault();
+          playEvent(ev);
+        }
+      });
+    });
+  }
+
+  function bindGapRows() {
+    body.querySelectorAll('.gap-row').forEach(function (row) {
+      const g = night.gaps.find(function (x) { return String(x.start) === row.dataset.gap; });
+      if (!g) return;
+      const trigger = row.querySelector('.ev-play');
+      row.addEventListener('click', function (e) {
+        if (e.target.closest('.ev-play')) return;
+        P.Player.open(g, '间隙 · ' + P.span(g.dur));
+      });
+      trigger.addEventListener('click', function (e) {
+        e.stopPropagation();
+        P.Player.open(g, '间隙 · ' + P.span(g.dur));
+      });
+      trigger.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          P.Player.open(g, '间隙 · ' + P.span(g.dur));
+        }
+      });
+    });
+  }
+
+  document.querySelectorAll('#tabs .tab').forEach(function (btn) {
+    btn.addEventListener('click', function () { renderTab(btn.dataset.tab); });
+  });
+
+  /* ---- nav spy ---- */
+  const navLinks = Array.from(document.querySelectorAll('.rail-nav a'));
+  const sections = navLinks.map(function (a) { return document.querySelector(a.getAttribute('href')); }).filter(Boolean);
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        navLinks.forEach(function (a) {
+          a.classList.toggle('on', a.getAttribute('href') === '#' + en.target.id);
+        });
+      });
+    }, { rootMargin: '-30% 0px -60% 0px' });
+    sections.forEach(function (s) { io.observe(s); });
+  }
+
+  updateAuditMeter();
+  renderTab('audit');
+})();
+</script>
+</body>
+</html>

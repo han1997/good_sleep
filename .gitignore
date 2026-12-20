@@ -1,0 +1,63 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- 本地环境与凭据 ---
+.env
+.env.*
+!.env.example
+
+# --- 临时文件与本地测试数据 ---
+.tmp*
+*.tmp
+*.log
+analyze/.tmp_audio/
+nights/
+kits/
+*.part
+
+# --- 分析器在仓库根输出的临时产物（合成样例以 analyze/sample-report/ 为准） ---
+/events.csv
+/summary.json
+/summary.md
+/report.html
+/compare/
+/compare.md
+/compare.html
+
+# --- WorkBuddy 本地工作目录与文档流水线产物 ---
+.workbuddy/
+output/
+
+# --- Android / Gradle ---
+recorder/.gradle/
+recorder/build/
+recorder/app/build/
+recorder/.cxx/
+recorder/local.properties
+recorder/captures/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+*.keystore
+*.jks
+
+# --- 系统与编辑器 ---
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.swp
+*~
+
+# 注意：analyze/wheels/ 与 recorder/app/wheels/ 是离线构建所需的 wheel，
+# Docker 与 Android 构建都依赖它们，因此不要忽略 *.whl。

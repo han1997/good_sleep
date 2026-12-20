@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>夜间声音报告 · tmp-night</title>
+<style>
+:root { color-scheme: light dark;
+  --bg:#f7f6f3; --fg:#1c1b19; --muted:#6b6862; --card:#fffefb;
+  --border:#dcd8cf; --snore:#2f6fd0; --talk:#c98216; --cough:#c7443b;
+  --gap:#6b4fbf; --good:#2f7d52; --warn:#a9661a; }
+@media (prefers-color-scheme: dark) { :root {
+  --bg:#171614; --fg:#eae7df; --muted:#9d9a92; --card:#1f1e1b;
+  --border:#37342e; --snore:#6b9ce8; --talk:#e0a03c; --cough:#e06a60;
+  --gap:#a98ce8; --good:#6fbf8f; --warn:#e0a03c; } }
+* { box-sizing:border-box; }
+body { margin:0; padding:32px 20px 64px; background:var(--bg); color:var(--fg);
+  font:15px/1.55 ui-sans-serif, system-ui, "Segoe UI", "Microsoft YaHei", sans-serif; }
+main { max-width:1040px; margin:0 auto; }
+h1 { font-size:26px; margin:0 0 4px; letter-spacing:-0.02em; }
+h2 { font-size:17px; margin:36px 0 12px; }
+.meta { color:var(--muted); font-size:13px; margin:0 0 24px; }
+.cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
+.card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px 16px; }
+.card .k { font-size:12px; color:var(--muted); }
+.card .v { font-size:26px; font-variant-numeric:tabular-nums; margin-top:2px; }
+.card .s { font-size:12px; color:var(--muted); }
+.panel { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; }
+.panel svg { width:100%; height:auto; display:block; color:var(--fg); }
+.legend { display:flex; flex-wrap:wrap; gap:16px; font-size:12px; color:var(--muted); margin-top:8px; }
+.dot { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:6px; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); vertical-align:middle; }
+th { color:var(--muted); font-weight:600; font-size:12px; }
+audio { height:30px; max-width:220px; }
+.tag { font-size:11px; padding:2px 7px; border-radius:99px; border:1px solid var(--border); }
+.tag.snore { color:var(--snore); } .tag.talk { color:var(--talk); }
+.tag.cough { color:var(--cough); } .tag.noise { color:var(--muted); }
+.note { color:var(--muted); font-size:12px; margin-top:10px; }
+.empty { color:var(--muted); font-size:13px; }
+.warn { border-left:3px solid var(--warn); padding:10px 14px; background:var(--card);
+  border-radius:0 8px 8px 0; font-size:13px; }
+footer { margin-top:40px; color:var(--muted); font-size:12px; }
+@media (max-width:640px) { table { display:block; overflow-x:auto; } }
+</style></head><body><main>
+<h1>夜间声音报告</h1>
+<p class="meta">tmp-night · 时长 00:04:00 · 分析于 2026-12-10 22:51
+</p>
+
+<div class="cards"><div class="card"><div class="k">录音时长</div><div class="v">00:04:00</div><div class="s"></div></div><div class="card"><div class="k">鼾声</div><div class="v">1 分</div><div class="s">15.1% 时间</div></div><div class="card"><div class="k">鼾声事件</div><div class="v">34</div><div class="s">段</div></div><div class="card"><div class="k">疑似梦话</div><div class="v">2</div><div class="s">6 秒</div></div><div class="card"><div class="k">疑似呼吸间隙</div><div class="v">4</div><div class="s">最长 18s · 60.0/h</div></div><div class="card"><div class="k">底噪</div><div class="v">-65 dB</div><div class="s">手机麦克风</div></div></div>
+
+<h2>整夜时间线</h2>
+<div class="panel"><svg viewBox="0 0 1000 118" role="img" aria-label="整夜声音时间线"><rect x="56" y="6" width="928" height="38" fill="currentColor" opacity="0.06"/><rect x="56.0" y="6" width="19.3" height="38" fill="var(--snore)" opacity="0.51"/><rect x="75.3" y="6" width="19.3" height="38" fill="var(--snore)" opacity="0.51"/><rect x="94.7" y="6" width="19.3" height="38" fill="var(--snore)" opacity="0.51"/><rect x="114.0" y="6" width="19.3" height="38" fill="var(--snore)" opacity="0.51"/><rect x="133.3" y="6" width="19.3" height="38" fill="var(--snore)" opacity="0.51"/><rect x="152.7" y="6" width="19.3" height="38" fill="var(--snore)" opacity="0.51"/><rect x="172.0" y="6" width="19.3" height="38" fill="var(--snore)" opacity="0.51"/><rect x="191.3" y="6" width="19.3" height="38" fill="var(--snore)" opacity="0.51"/><rect x="210.7" y="6" width="19.3" height="38" fill="var(--snore)" opacity="0.33"/><rect x="268.7" y="6" width="19.3" height="38" fill="var(--snore)" opacity="0.36"/><rect x="442.7" y="6" width="19.3" height="38" fill="var(--snore)" opacity="0.33"/><rect x="462.0" y="6" width="19.3" height="38" fill="var(--snore)" opacity="0.51"/><rect x="481.3" y="6" width="19.3" height="38" fill="var(--snore)" opacity="0.51"/><rect x="500.7" y="6" width="19.3" height="38" fill="var(--snore)" opacity="0.51"/><rect x="520.0" y="6" width="19.3" height="38" fill="var(--snore)" opacity="0.51"/><rect x="539.3" y="6" width="19.3" height="38" fill="var(--snore)" opacity="0.51"/><rect x="558.7" y="6" width="19.3" height="38" fill="var(--snore)" opacity="0.51"/><rect x="578.0" y="6" width="19.3" height="38" fill="var(--snore)" opacity="0.51"/><rect x="616.7" y="6" width="19.3" height="38" fill="var(--snore)" opacity="0.36"/><rect x="326.7" y="50" width="19.3" height="8" fill="var(--talk)" opacity="0.9"/><rect x="674.7" y="50" width="19.3" height="8" fill="var(--talk)" opacity="0.9"/><rect x="404.0" y="62" width="19.3" height="8" fill="var(--cough)" opacity="0.9"/><rect x="210.7" y="74" width="19.3" height="8" fill="var(--gap)" opacity="0.9"/><rect x="230.0" y="74" width="19.3" height="8" fill="var(--gap)" opacity="0.9"/><rect x="249.3" y="74" width="19.3" height="8" fill="var(--gap)" opacity="0.9"/><rect x="268.7" y="74" width="19.3" height="8" fill="var(--gap)" opacity="0.9"/><rect x="288.0" y="74" width="19.3" height="8" fill="var(--gap)" opacity="0.9"/><rect x="307.3" y="74" width="19.3" height="8" fill="var(--gap)" opacity="0.9"/><rect x="326.7" y="74" width="19.3" height="8" fill="var(--gap)" opacity="0.9"/><rect x="578.0" y="74" width="19.3" height="8" fill="var(--gap)" opacity="0.9"/><rect x="597.3" y="74" width="19.3" height="8" fill="var(--gap)" opacity="0.9"/><rect x="616.7" y="74" width="19.3" height="8" fill="var(--gap)" opacity="0.9"/><rect x="636.0" y="74" width="19.3" height="8" fill="var(--gap)" opacity="0.9"/><rect x="655.3" y="74" width="19.3" height="8" fill="var(--gap)" opacity="0.9"/><rect x="674.7" y="74" width="19.3" height="8" fill="var(--gap)" opacity="0.9"/><line x1="56.0" y1="6" x2="56.0" y2="86" stroke="currentColor" opacity="0.18"/><text x="56.0" y="104" font-size="10" text-anchor="middle" fill="currentColor" opacity="0.65">0h</text><text x="56" y="116" font-size="10" fill="currentColor" opacity="0.5">0h</text></svg>
+<div class="legend">
+  <span><i class="dot" style="background:var(--snore)"></i>鼾声密度</span>
+  <span><i class="dot" style="background:var(--talk)"></i>疑似梦话</span>
+  <span><i class="dot" style="background:var(--cough)"></i>咳嗽</span>
+  <span><i class="dot" style="background:var(--gap)"></i>疑似呼吸间隙</span>
+</div>
+<p class="note">每列 5 秒；颜色越深，该时段鼾声占比越高。时间从录音开始算。</p>
+</div>
+
+<h2>疑似呼吸间隙 <span class="note">（不是诊断，也不是 AHI）</span></h2>
+<div class="panel"><table><thead><tr><th>开始</th><th>间隙</th><th>置信度</th><th>安静余量</th><th>之后</th><th>回放</th></tr></thead><tbody><tr><td>00:00:41</td><td>18.5s</td><td>0.80</td><td>+3.6 dB</td><td>snore</td><td><audio controls preload="none" src="clips/gap-001.wav"></audio></td></tr><tr><td>00:01:01</td><td>13.8s</td><td>0.80</td><td>+3.6 dB</td><td>talk</td><td><audio controls preload="none" src="clips/gap-002.wav"></audio></td></tr><tr><td>00:02:20</td><td>10.3s</td><td>0.80</td><td>+3.6 dB</td><td>snore</td><td><audio controls preload="none" src="clips/gap-003.wav"></audio></td></tr><tr><td>00:02:31</td><td>13.8s</td><td>0.80</td><td>+3.7 dB</td><td>talk</td><td><audio controls preload="none" src="clips/gap-004.wav"></audio></td></tr></tbody></table>
+<p class="note">规则：鼾声结束后出现 8–45 秒安静期，再出现下一次声音。
+无声的低通气/中枢性事件可能漏检；没有血氧时，这些只是“值得回听”的候选。</p>
+</div>
+
+<h2>鼾声片段 <span class="note">（按时长×响度选前 20 段）</span></h2>
+<div class="panel"><table><thead><tr><th>开始</th><th>时长</th><th>类型</th><th>相对底噪</th><th>质心</th><th>回放</th></tr></thead><tbody><tr><td>00:00:02</td><td>1.1s</td><td><span class='tag snore'>snore</span></td><td>+38.8 dB</td><td>198 Hz</td><td><audio controls preload="none" src="clips/snore-003.wav"></audio></td></tr><tr><td>00:00:04</td><td>1.1s</td><td><span class='tag snore'>snore</span></td><td>+38.8 dB</td><td>198 Hz</td><td><audio controls preload="none" src="clips/snore-004.wav"></audio></td></tr><tr><td>00:00:07</td><td>1.1s</td><td><span class='tag snore'>snore</span></td><td>+38.8 dB</td><td>198 Hz</td><td><audio controls preload="none" src="clips/snore-005.wav"></audio></td></tr><tr><td>00:00:09</td><td>1.1s</td><td><span class='tag snore'>snore</span></td><td>+38.8 dB</td><td>198 Hz</td><td><audio controls preload="none" src="clips/snore-006.wav"></audio></td></tr><tr><td>00:00:11</td><td>1.1s</td><td><span class='tag snore'>snore</span></td><td>+38.8 dB</td><td>198 Hz</td><td><audio controls preload="none" src="clips/snore-007.wav"></audio></td></tr><tr><td>00:00:14</td><td>1.1s</td><td><span class='tag snore'>snore</span></td><td>+38.8 dB</td><td>198 Hz</td><td><audio controls preload="none" src="clips/snore-008.wav"></audio></td></tr><tr><td>00:00:16</td><td>1.1s</td><td><span class='tag snore'>snore</span></td><td>+38.8 dB</td><td>198 Hz</td><td><audio controls preload="none" src="clips/snore-009.wav"></audio></td></tr><tr><td>00:00:19</td><td>1.1s</td><td><span class='tag snore'>snore</span></td><td>+38.8 dB</td><td>198 Hz</td><td><audio controls preload="none" src="clips/snore-010.wav"></audio></td></tr><tr><td>00:00:21</td><td>1.1s</td><td><span class='tag snore'>snore</span></td><td>+38.8 dB</td><td>198 Hz</td><td><audio controls preload="none" src="clips/snore-011.wav"></audio></td></tr><tr><td>00:00:23</td><td>1.1s</td><td><span class='tag snore'>snore</span></td><td>+38.8 dB</td><td>198 Hz</td><td><audio controls preload="none" src="clips/snore-012.wav"></audio></td></tr><tr><td>00:00:26</td><td>1.1s</td><td><span class='tag snore'>snore</span></td><td>+38.8 dB</td><td>198 Hz</td><td><audio controls preload="none" src="clips/snore-013.wav"></audio></td></tr><tr><td>00:00:28</td><td>1.1s</td><td><span class='tag snore'>snore</span></td><td>+38.8 dB</td><td>198 Hz</td><td><audio controls preload="none" src="clips/snore-014.wav"></audio></td></tr><tr><td>00:00:31</td><td>1.1s</td><td><span class='tag snore'>snore</span></td><td>+38.8 dB</td><td>198 Hz</td><td><audio controls preload="none" src="clips/snore-015.wav"></audio></td></tr><tr><td>00:00:33</td><td>1.1s</td><td><span class='tag snore'>snore</span></td><td>+38.8 dB</td><td>198 Hz</td><td><audio controls preload="none" src="clips/snore-016.wav"></audio></td></tr><tr><td>00:00:35</td><td>1.1s</td><td><span class='tag snore'>snore</span></td><td>+38.8 dB</td><td>198 Hz</td><td><audio controls preload="none" src="clips/snore-017.wav"></audio></td></tr><tr><td>00:00:38</td><td>1.1s</td><td><span class='tag snore'>snore</span></td><td>+38.8 dB</td><td>198 Hz</td><td><audio controls preload="none" src="clips/snore-018.wav"></audio></td></tr><tr><td>00:00:40</td><td>1.1s</td><td><span class='tag snore'>snore</span></td><td>+38.8 dB</td><td>198 Hz</td><td><audio controls preload="none" src="clips/snore-019.wav"></audio></td></tr><tr><td>00:01:00</td><td>1.2s</td><td><span class='tag snore'>snore</span></td><td>+38.5 dB</td><td>198 Hz</td><td><audio controls preload="none" src="clips/snore-001.wav"></audio></td></tr><tr><td>00:01:45</td><td>1.1s</td><td><span class='tag snore'>snore</span></td><td>+38.8 dB</td><td>198 Hz</td><td><audio controls preload="none" src="clips/snore-020.wav"></audio></td></tr><tr><td>00:01:47</td><td>1.1s</td><td><span class='tag snore'>snore</span></td><td>+38.8 dB</td><td>198 Hz</td><td>—</td></tr></tbody></table></div>
+
+<h2>疑似梦话 / 人声</h2>
+<div class="panel"><table><thead><tr><th>开始</th><th>时长</th><th>类型</th><th>相对底噪</th><th>质心</th><th>回放</th></tr></thead><tbody><tr><td>00:01:15</td><td>3.7s</td><td><span class='tag talk'>talk</span></td><td>+38.2 dB</td><td>3677 Hz</td><td><audio controls preload="none" src="clips/talk-001.wav"></audio></td></tr><tr><td>00:02:45</td><td>2.7s</td><td><span class='tag talk'>talk</span></td><td>+38.0 dB</td><td>3693 Hz</td><td><audio controls preload="none" src="clips/talk-002.wav"></audio></td></tr></tbody></table>
+<p class="note">梦话识别是启发式；请直接听片段判断，过短的“人声”可能只是床响或环境噪声。</p>
+</div>
+
+<h2>咳嗽 / 短促声</h2>
+<div class="panel"><table><thead><tr><th>开始</th><th>时长</th><th>类型</th><th>相对底噪</th><th>质心</th><th>回放</th></tr></thead><tbody><tr><td>00:01:35</td><td>0.4s</td><td><span class='tag cough'>cough</span></td><td>+41.7 dB</td><td>3919 Hz</td><td><audio controls preload="none" src="clips/cough-001.wav"></audio></td></tr></tbody></table></div>
+
+<div class="warn">本工具只做声音记录与候选事件整理，不构成医疗诊断。
+若出现憋醒、白天嗜睡、晨起头痛或床伴观察到呼吸停顿，请做睡眠监测（HSAT/PSG）。
+完整事件见 events.csv，参数快照见 summary.json。</div>
+<footer>good_sleep · 本地分析 · 无云端上传</footer>
+</main></body></html>
