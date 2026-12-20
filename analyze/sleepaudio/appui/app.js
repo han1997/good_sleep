@@ -1,7 +1,7 @@
 /* good_sleep · NAS App — app.js
    Single-page App served by the NAS and bundled in the Android App: Tonight (native recorder on
-   the phone, browser microphone recorder on the NAS), Report (timeline + verification queue),
-   Playback (skip-silence chain / timeline mode), Settings.
+   the phone; the NAS web page is read-only and never records), Report (timeline + verification
+   queue), Playback (skip-silence chain / timeline mode), Settings.
    Mock night data uses the same seeded generator as ../proto.js so numbers match the
    desktop prototype and the docs. Clips are the real sample clips in
    analyze/sample-report/clips (relative), with a timed fallback when audio cannot load. */
@@ -20,11 +20,9 @@
   const clamp = function (v, lo, hi) { return Math.max(lo, Math.min(hi, v)); };
   /* Android WebView bridge (window.GSApp) is present only in the on-device App. */
   const NATIVE = (typeof window.GSApp !== 'undefined' && window.GSApp) ? window.GSApp : null;
-  /* Outside the native App the NAS page can record with the browser microphone
-     (needs a secure context: HTTPS, or localhost). Same flow as the phone. */
-  const CAN_CAPTURE = !NATIVE && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia &&
-    (window.AudioContext || window.webkitAudioContext));
-  const WEBINFO = { tls_port: 0, segmentSeconds: 300, version: '', loaded: false, jobAnalyzing: false };
+  /* Outside the native App the NAS web page only reads reports, saves audit labels
+     and can trigger analysis of pending sessions; recording happens in the phone App. */
+  const WEBINFO = { version: '', loaded: false, jobAnalyzing: false };
   let PENDING = [];
   function esc(s) {
     return String(s).replace(/[&<>"]/g, function (c) {
@@ -888,43 +886,28 @@
 
   function onRecBtn() {
     if (NATIVE) { nativeOnBtn(); return; }
-    if (CAN_CAPTURE) { webOnBtn(); return; }
-    if (rec.phase === 'offline') { webOnOfflineRetry(); return; }
-    refreshNights(true).catch(renderOffline);
+    refreshNights(true).then(function () {
+      if (rec.phase === 'offline') renderWebMode();
+    }).catch(renderOffline);
   }
 
-  function webHttpsUrl() {
-    if (location.protocol === 'https:' || !WEBINFO.tls_port) return '';
-    return 'https://' + location.hostname + ':' + WEBINFO.tls_port + '/app/';
-  }
-
-  function renderStandalone() {
+  function renderWebMode() {
     const el = recEls;
     rec.phase = 'standalone';
     el.card.dataset.phase = 'standalone';
-    $('#checksBlock').hidden = false;
-    el.label.textContent = '网页录音未启用';
-    el.sub.textContent = '当前地址不能使用麦克风';
-    el.guide.textContent = '浏览器只允许在 HTTPS 页面使用麦克风。可以改用 HTTPS 打开本页录音，或用手机 App 录音后上传。';
+    $('#checksBlock').hidden = true;
+    $('#tabLiveTonight').hidden = true;
+    el.label.textContent = '网页版不录音';
+    el.timer.textContent = '00:00:00';
+    el.sub.textContent = '录音请在手机 App 中进行';
+    el.guide.textContent = '网页版用于看报告、核验与回放。打开手机 good_sleep 点“开始录音”，录音上传到 NAS 后会自动出现在这里。';
     el.btn.textContent = '刷新夜晚';
     el.btn.disabled = false;
     el.btn.classList.remove('is-busy');
     el.under.hidden = true;
+    stopDialAnim();
     paintDialIdle();
-    decorateStandalone();
-  }
-
-  function decorateStandalone() {
-    if (rec.phase !== 'standalone') return;
-    const el = recEls;
-    const url = webHttpsUrl();
-    if (url) {
-      el.guide.textContent = '当前地址不能用麦克风。可改用 HTTPS 打开本页直接录音（自签证书，首次需点“高级 → 继续前往”），或用手机 App 录音后上传。';
-      el.under.hidden = false;
-      el.under.textContent = '用 HTTPS 打开并启用网页录音 →';
-    } else if (location.protocol === 'https:' && !CAN_CAPTURE) {
-      el.guide.textContent = '当前浏览器不支持网页录音（需要 AudioContext 与麦克风权限），请用手机 App 录音并上传。';
-    }
+    renderPending();
   }
 
   function renderOffline() {
@@ -951,9 +934,6 @@
     const hm = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
     const clock = $('#sbClock');
     if (clock) clock.textContent = hm;
-    if (rec.phase === 'standalone' && recEls.timer) {
-      recEls.timer.textContent = hm + ':' + pad2(d.getSeconds());
-    }
   }
 
   /* ---------- native recorder bridge (window.GSApp) ---------- */
@@ -1207,531 +1187,84 @@
   }
 
   /* ============================================================
-     5b. NAS web recorder — browser microphone -> NAS WAV parts -> NAS analysis
-     Mirrors the phone flow: probe level (2 s) -> 10 s countdown -> record ->
-     stream PCM16 to /api/record/chunk -> stop -> analyze -> report.
+     5b. NAS web page — reports, audit & pending-session analysis
+     The browser page does not record: overnight audio is captured by the
+     phone App and uploaded to the NAS. The web page can still trigger NAS
+     analysis for sessions waiting to be analyzed.
      ============================================================ */
 
-  const web = {
-    audioPromise: null, stream: null, ctx: null, node: null, src: null, sink: null,
-    sampleRate: 16000, resamplePos: 0, resamplePrev: null,
-    rmsDb: null, probe: [], prepAt: 0, starting: false,
-    session: '', startedAt: 0, serverSec: 0, part: 1,
-    sendChain: Promise.resolve(), queue: [], queuedBytes: 0,
-    tickTimer: null, flushTimer: null, pollTimer: null,
-    jobSession: '', doneSession: '', lastError: '', stopping: false, pollStartedAt: 0
-  };
-
-  async function webEnsureAudio() {
-    if (web.audioPromise) return web.audioPromise;
-    web.audioPromise = (async function () {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: { ideal: 1 }, echoCancellation: false,
-          noiseSuppression: false, autoGainControl: false
-        },
-        video: false
-      });
-      web.stream = stream;
-      const AC = window.AudioContext || window.webkitAudioContext;
-      let ctx = web.ctx;
-      if (!ctx) {
-        try { ctx = new AC({ sampleRate: 16000 }); } catch (e) { ctx = new AC(); }
-        web.ctx = ctx;
-      }
-      if (ctx.state === 'suspended') { try { await ctx.resume(); } catch (e) { /* ignore */ } }
-      web.sampleRate = ctx.sampleRate || 16000;
-      web.resamplePos = 0; web.resamplePrev = null;
-      const src = ctx.createMediaStreamSource(stream);
-      web.src = src;
-      const sink = ctx.createGain();
-      sink.gain.value = 0;
-      sink.connect(ctx.destination);
-      web.sink = sink;
-      let node = null;
-      if (ctx.audioWorklet && window.AudioWorkletNode) {
-        try {
-          await ctx.audioWorklet.addModule(new URL('recorder-worklet.js', location.href).href);
-          node = new AudioWorkletNode(ctx, 'gs-capture', {
-            numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1
-          });
-          node.port.onmessage = function (ev) { webOnPcm(ev.data); };
-        } catch (e) { node = null; }
-      }
-      if (!node) {
-        node = ctx.createScriptProcessor(4096, 1, 1);
-        node.onaudioprocess = function (ev) {
-          webOnPcm(new Float32Array(ev.inputBuffer.getChannelData(0)));
-        };
-      }
-      web.node = node;
-      src.connect(node);
-      node.connect(sink);
-      return true;
-    })();
-    web.audioPromise.catch(function () { web.audioPromise = null; });
-    return web.audioPromise;
-  }
-
-  async function webCloseAudio() {
-    try { if (web.node) { if (web.node.port) web.node.port.onmessage = null; if (web.node.onaudioprocess !== undefined) web.node.onaudioprocess = null; if (web.node.disconnect) web.node.disconnect(); } } catch (e) { /* ignore */ }
-    try { if (web.src) web.src.disconnect(); } catch (e) { /* ignore */ }
-    try { if (web.sink) web.sink.disconnect(); } catch (e) { /* ignore */ }
-    try { if (web.stream) web.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { /* ignore */ }
-    try { if (web.ctx && web.ctx.close) await web.ctx.close(); } catch (e) { /* ignore */ }
-    web.node = web.src = web.sink = web.stream = web.ctx = null;
-    web.audioPromise = null;
-  }
-
-  function webResample(input) {
-    const rate = web.sampleRate;
-    if (!rate || rate === 16000) return input;
-    const step = rate / 16000;
-    const n = input.length;
-    const out = [];
-    const prev = web.resamplePrev;
-    let pos = web.resamplePos;
-    while (pos < n) {
-      const i0 = Math.floor(pos);
-      const frac = pos - i0;
-      let a, b;
-      if (i0 < 0) { a = (prev == null ? input[0] : prev); b = input[0]; }
-      else { a = input[i0]; b = (i0 + 1 < n) ? input[i0 + 1] : input[i0]; }
-      out.push(a + (b - a) * frac);
-      pos += step;
-    }
-    web.resamplePrev = input[n - 1];
-    web.resamplePos = pos - n;
-    return Float32Array.from(out);
-  }
-
-  function webOnPcm(buf) {
-    if (!buf || !buf.length) return;
-    let sum = 0;
-    for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
-    const rms = Math.sqrt(sum / buf.length);
-    web.rmsDb = rms > 1e-6 ? 20 * Math.log10(rms) : null;
-    if (rec.phase === 'prep') {
-      if (web.prepAt && (performance.now() - web.prepAt) < 2200 && web.rmsDb != null) web.probe.push(web.rmsDb);
-      return;
-    }
-    if (rec.phase !== 'rec') return;
-    let mono = buf;
-    if (web.sampleRate !== 16000) mono = webResample(buf);
-    if (!mono || !mono.length) return;
-    const pcm = new Int16Array(mono.length);
-    for (let i = 0; i < mono.length; i++) {
-      const v = Math.max(-1, Math.min(1, mono[i]));
-      pcm[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
-    }
-    web.queue.push(pcm);
-    web.queuedBytes += pcm.byteLength;
-    if (web.queuedBytes >= 64000) webFlushChunks();   // ~2 s of 16 kHz PCM16
-  }
-
-  function webFlushChunks() {
-    if (!web.session || !web.queue.length) return;
-    const chunks = web.queue;
-    web.queue = [];
-    web.queuedBytes = 0;
-    let total = 0;
-    chunks.forEach(function (c) { total += c.length; });
-    const merged = new Int16Array(total);
-    let off = 0;
-    chunks.forEach(function (c) { merged.set(c, off); off += c.length; });
-    const blob = new Blob([merged.buffer], { type: 'application/octet-stream' });
-    const sid = web.session;
-    web.sendChain = web.sendChain.then(function () {
-      if (!sid) return null;
-      return fetch(API_BASE + '/record/chunk?session=' + encodeURIComponent(sid), {
-        method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: blob
-      }).then(function (r) {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json();
-      }).then(function (d) {
-        if (!d || !d.ok) throw new Error((d && d.error) || '写入失败');
-        web.serverSec = d.seconds || web.serverSec;
-        web.part = d.part || web.part;
-      });
-    }).catch(function (e) {
-      web.lastError = '写入 NAS 失败：' + (e && e.message ? e.message : e);
-      if (rec.phase === 'rec' && !web.stopping) {
-        toast('写入 NAS 失败，正在停止录音');
-        webStop(true);
-      }
-    });
-  }
-
-  function webMedianProbe() {
-    if (!web.probe.length) return '';
-    const arr = web.probe.slice().sort(function (a, b) { return a - b; });
-    return '环境电平约 ' + Math.round(arr[Math.floor(arr.length / 2)]) + ' dBFS';
-  }
-
-  function webStopTimers() {
-    if (web.tickTimer) { clearInterval(web.tickTimer); web.tickTimer = null; }
-    if (web.flushTimer) { clearInterval(web.flushTimer); web.flushTimer = null; }
-  }
+  const WEBJOB = { session: '', timer: null, startedAt: 0 };
 
   function webStopPoll() {
-    if (web.pollTimer) { clearInterval(web.pollTimer); web.pollTimer = null; }
+    if (WEBJOB.timer) { clearInterval(WEBJOB.timer); WEBJOB.timer = null; }
   }
 
-  function webPhase(phase) {
-    rec.phase = phase;
-    recEls.card.dataset.phase = phase;
-    webPaintPhase();
-  }
-
-  function webPaintPhase() {
-    const el = recEls;
-    const phase = rec.phase;
-    if (!el || !el.card) return;
-    $('#checksBlock').hidden = !(phase === 'idle' || phase === 'prep' || phase === 'done');
-    $('#tabLiveTonight').hidden = !(phase === 'prep' || phase === 'rec');
-    el.under.hidden = true;
-    el.btn.classList.remove('is-busy');
-    el.btn.disabled = false;
-    stopDialAnim();
-
-    if (phase === 'idle') {
-      el.label.textContent = '待机';
-      el.timer.textContent = '00:00:00';
-      el.sub.textContent = '今晚还没有开始录音';
-      el.guide.textContent = '点“开始录音”：先测 2 秒电平，10 秒后自动开录。网页录音时请保持此页打开并插电。';
-      el.btn.textContent = '开始录音';
-      paintDialIdle();
-    } else if (phase === 'prep') {
-      el.label.textContent = '准备中 · 测电平';
-      el.timer.textContent = '00:00:00';
-      el.sub.textContent = '正在请求麦克风权限…';
-      el.guide.textContent = '请在浏览器弹窗里点“允许”使用麦克风。';
-      el.btn.textContent = '取消开录';
-      startDialAnim('calm');
-    } else if (phase === 'rec') {
-      el.label.textContent = '录音中 · 第 1 段';
-      el.timer.textContent = '00:00:00';
-      el.sub.textContent = '正在接收麦克风数据…';
-      el.guide.textContent = '网页录音时请保持此页打开、设备插电；停止时点“停止并保存”，不要关页面。';
-      el.btn.textContent = '停止并保存';
-      startDialAnim('live');
-    } else if (phase === 'saved') {
-      el.label.textContent = '已保存 · 待分析';
-      el.timer.textContent = fmtElapsed(web.serverSec || 0);
-      el.sub.textContent = web.lastError || '录音已写入 NAS';
-      el.guide.textContent = '录音文件已保存在 NAS。点“重新分析这一晚”重试；NAS 后台也会在下次扫描时自动分析并生成报告。';
-      el.btn.textContent = '重新分析这一晚';
-      el.under.hidden = false;
-      el.under.textContent = '知道了，回到待机';
-      paintDialIdle();
-    } else if (phase === 'analyzing') {
-      el.label.textContent = '分析中';
-      el.timer.textContent = fmtElapsed(web.serverSec || 0);
-      el.sub.textContent = '读取 NAS 分段并计算…';
-      el.guide.textContent = '计算整夜时间线、事件与疑似间隙…（在 NAS 上完成）';
-      el.btn.textContent = '分析中…';
-      el.btn.disabled = true;
-      el.btn.classList.add('is-busy');
-      startDialAnim('calm');
-    } else if (phase === 'done') {
-      const sid = web.doneSession || web.session;
-      const n = (sid && nightById(sid)) || LATEST;
-      const st = n ? n.stats : null;
-      el.label.textContent = '报告已生成';
-      el.timer.textContent = fmtElapsed(web.serverSec || (n ? n.reg.duration : 0));
-      if (st) {
-        el.sub.textContent = st.snoreEpisodes + ' 段鼾声 · ' + st.gaps + ' 次疑似间隙 · ' + st.audit + ' 段待核验';
-        el.guide.textContent = st.audit
-          ? '先花 3 分钟核验最不确定的 ' + st.audit + ' 段，再看整夜回放。'
-          : '这一晚没有需要核验的片段，可以直接看报告或回放。';
-        el.under.hidden = !st.audit;
-        el.under.textContent = '先听 ' + st.audit + ' 段待核验的 →';
-      } else {
-        el.sub.textContent = '报告已生成';
-        el.guide.textContent = '点“看报告”查看这一晚。';
-      }
-      el.btn.textContent = '看报告';
-      paintDialIdle();
-    }
-    renderPending();
-  }
-
-  function webTick() {
-    const el = recEls;
-    const phase = rec.phase;
-    if (phase === 'prep') {
-      if (!web.prepAt) {
-        el.sub.textContent = '正在请求麦克风权限…';
-        el.guide.textContent = '请在浏览器弹窗里点“允许”使用麦克风。';
-        return;
-      }
-      const t = (performance.now() - web.prepAt) / 1000;
-      if (t < 2) {
-        el.label.textContent = '准备中 · 测电平';
-        el.sub.textContent = '正在测环境电平…' + (web.rmsDb != null ? ' ' + Math.round(web.rmsDb) + ' dBFS' : '');
-        el.guide.textContent = '正在测 2 秒环境电平…';
-      } else if (t < 10) {
-        const left = Math.max(1, Math.ceil(10 - t));
-        const probe = webMedianProbe();
-        el.label.textContent = '倒计时';
-        el.sub.textContent = left + ' 秒后自动开录';
-        el.guide.textContent = (probe ? probe + ' · ' : '') + '放好设备别再挪动；' + left + ' 秒后自动开录。';
-      } else {
-        webStartRec();
-      }
-      return;
-    }
-    if (phase === 'rec') {
-      const sec = Math.max(0, (Date.now() - web.startedAt) / 1000);
-      const seg = WEBINFO.segmentSeconds || 300;
-      el.timer.textContent = fmtElapsed(sec);
-      el.label.textContent = '录音中 · 第 ' + (Math.floor(sec / seg) + 1) + ' 段';
-      el.sub.textContent = (web.rmsDb == null ? '正在接收麦克风数据' : '当前 ' + Math.round(web.rmsDb) + ' dBFS') + ' · 直接写入 NAS';
-    }
-  }
-
-  function webStartPrep() {
-    if (!CAN_CAPTURE) { toast('当前页面不能使用麦克风'); openNasSheet(); return; }
-    if (window.isSecureContext === false) { toast('浏览器只允许在 HTTPS 页面使用麦克风'); openNasSheet(); return; }
-    web.lastError = ''; web.probe = []; web.rmsDb = null; web.prepAt = 0;
-    web.stopping = false; web.starting = false; web.session = ''; web.doneSession = '';
-    web.serverSec = 0; web.part = 1; web.queue = []; web.queuedBytes = 0;
-    web.sendChain = Promise.resolve();
-    webStopPoll();
-    webStopTimers();
-    // Create/resume the AudioContext inside the click gesture so mobile
-    // browsers allow playback of the captured stream later.
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!web.ctx) {
-        try { web.ctx = new AC({ sampleRate: 16000 }); } catch (e) { web.ctx = new AC(); }
-      }
-      if (web.ctx.state === 'suspended') web.ctx.resume().catch(function () {});
-    } catch (e) { /* ignore */ }
-    webPhase('prep');
-    webEnsureAudio().then(function () {
-      if (rec.phase !== 'prep') return;
-      web.prepAt = performance.now();
-    }).catch(function (e) {
-      webCloseAudio();
-      if (rec.phase === 'prep') webPhase('idle');
-      const name = e && e.name;
-      const msg = name === 'NotAllowedError' ? '未授权麦克风权限'
-        : name === 'NotFoundError' ? '没有找到麦克风设备'
-          : name === 'NotReadableError' ? '麦克风被其它程序占用'
-            : (e && e.message ? e.message : '未知错误');
-      toast('无法打开麦克风：' + msg);
-    });
-    if (!web.tickTimer) web.tickTimer = setInterval(webTick, 200);
-  }
-
-  function webCancelPrep() {
-    webStopTimers();
-    web.starting = false;
-    webCloseAudio();
-    if (rec.phase === 'prep') { webPhase('idle'); toast('已取消开录'); }
-  }
-
-  async function webStartRec() {
-    if (rec.phase !== 'prep' || web.starting) return;
-    web.starting = true;
-    let r;
-    try {
-      r = await apiSend('POST', '/record/start', { startedAtMs: Date.now() });
-      if (!r || !r.ok) throw new Error((r && r.error) || '无法在 NAS 上创建会话');
-    } catch (e) {
-      web.starting = false;
-      if (rec.phase === 'prep') { webCloseAudio(); webStopTimers(); webPhase('idle'); }
-      toast('无法开始录音：' + (e && e.message ? e.message : '未知错误'));
-      return;
-    }
-    if (rec.phase !== 'prep') {
-      // cancelled while the start request was in flight
-      web.starting = false;
-      apiSend('POST', '/record/abort', { session: r.session }).catch(function () {});
-      return;
-    }
-    web.session = r.session;
-    web.startedAt = Date.now();
-    web.serverSec = 0; web.part = 1;
-    web.probe = [];
-    web.starting = false;
-    webPhase('rec');
-    if (!web.flushTimer) web.flushTimer = setInterval(function () {
-      if (rec.phase === 'rec') webFlushChunks();
-    }, 2000);
-    toast('已开始录音，正在写入 NAS');
-  }
-
-  async function webStop(failed) {
-    if (web.stopping || rec.phase !== 'rec') return;
-    web.stopping = true;
-    webStopTimers();
-    const sid = web.session;
-    const el = recEls;
-    el.btn.disabled = true;
-    el.btn.classList.add('is-busy');
-    el.guide.textContent = '正在封段并保存到 NAS…';
-    await webCloseAudio();
-    webFlushChunks();
-    try { await web.sendChain; } catch (e) { /* reported via lastError */ }
-    webFlushChunks();
-    try { await web.sendChain; } catch (e) { /* reported via lastError */ }
-    if (!sid) { web.stopping = false; webPhase('idle'); return; }
-    try {
-      if (failed) throw new Error(web.lastError || '写入 NAS 失败');
-      const r = await apiSend('POST', '/record/stop', { session: sid });
-      if (!r || !r.ok) throw new Error((r && r.error) || '保存失败');
-    } catch (e) {
-      web.stopping = false;
-      web.doneSession = sid;
-      web.lastError = '保存/分析请求失败：' + (e && e.message ? e.message : e);
-      webPhase('saved');
-      toast(web.lastError);
-      return;
-    }
-    web.stopping = false;
-    webStartAnalyzePoll(sid);
-  }
-
-  function webStartAnalyzePoll(sid) {
-    web.jobSession = sid;
-    web.pollStartedAt = Date.now();
-    web.doneSession = '';
-    web.lastError = '';
-    webPhase('analyzing');
-    webStopPoll();
-    web.pollTimer = setInterval(webPollJob, 1000);
-    webPollJob();
-  }
-
-  async function webOnJobDone(sid) {
-    webStopPoll();
-    web.doneSession = sid;
-    try { await refreshNights(false); } catch (e) { /* keep polling result */ }
-    const n = nightById(sid);
-    if (n && store.nightId !== sid) switchNight(sid, { silent: true });
+  function webTrackJob(sid) {
+    if (sid) WEBJOB.session = sid;
+    if (!WEBJOB.startedAt) WEBJOB.startedAt = Date.now();
+    if (!WEBJOB.timer) WEBJOB.timer = setInterval(webPollJob, 1500);
     refreshWebStatus();
-    if (!CAN_CAPTURE) {
-      renderStandalone();
-      decorateStandalone();
-      toast(n ? '分析完成 · 已生成新的一晚' : '分析完成，但没有可展示的内容');
-      return;
-    }
-    if (n) { webPhase('done'); setTabBadges(); }
-    else {
-      web.lastError = '这一晚没有可分析的声音（录音为空或太短）';
-      webPhase('saved');
-      toast(web.lastError);
-    }
   }
 
   async function webPollJob() {
-    if (rec.phase !== 'analyzing') { webStopPoll(); return; }
-    const el = recEls;
-    const sid = web.jobSession;
-    let elapsed = 0;
-    try {
-      elapsed = Math.round((Date.now() - web.pollStartedAt) / 1000);
-      const st = await apiGet('/status');
-      applyWebInfo(st);
-      const job = (st && st.job) || {};
-      if (job.state === 'analyzing' && job.session === sid) {
-        el.sub.textContent = '读取 NAS 分段并计算… 已用 ' + elapsed + ' 秒';
-        return;
-      }
-      if (job.state === 'done' && job.session === sid) {
-        web.serverSec = Math.round((job.result && job.result.duration_s) || web.serverSec);
-        await webOnJobDone(sid);
-        return;
-      }
-      if (job.state === 'error' && job.session === sid) {
+    const st = await refreshWebStatus();
+    if (!st) return;
+    const job = st.job || {};
+    if (job.state === 'analyzing') {
+      if (Date.now() - WEBJOB.startedAt > 15 * 60 * 1000) {
         webStopPoll();
-        web.doneSession = sid;
-        web.lastError = job.error || '分析失败';
-        if (!CAN_CAPTURE) { renderStandalone(); decorateStandalone(); refreshWebStatus(); }
-        else webPhase('saved');
-        toast('分析失败：' + web.lastError);
-        return;
+        WEBJOB.session = '';
+        WEBJOB.startedAt = 0;
+        toast('分析仍在进行，可稍后刷新查看');
       }
-      // Queued behind another job, or the watch loop already analyzed it.
-      el.sub.textContent = '等待 NAS 分析… 已用 ' + elapsed + ' 秒';
-      if (elapsed >= 4 && elapsed % 4 === 0) {
-        try {
-          const one = await apiGet('/nights/' + encodeURIComponent(sid));
-          if (one && one.ok && one.night) { await webOnJobDone(sid); return; }
-        } catch (e) { /* report not ready yet */ }
-      }
-      if (elapsed > 900) {
-        webStopPoll();
-        web.doneSession = sid;
-        web.lastError = '分析超时（超过 15 分钟）';
-        webPhase('saved');
-      }
-    } catch (e) {
-      el.sub.textContent = '正在等待 NAS 返回… 已用 ' + elapsed + ' 秒';
-    }
-  }
-
-  async function webRetryAnalyze(sid) {
-    try {
-      const r = await apiSend('POST', '/analyze', { session: sid });
-      if (!r || !r.ok) throw new Error((r && r.error) || '无法开始分析');
-      webStartAnalyzePoll(sid);
-    } catch (e) {
-      toast('无法分析：' + (e && e.message ? e.message : '未知错误'));
-    }
-  }
-
-  function webOnBtn() {
-    const phase = rec.phase;
-    if (phase === 'done') { go('report'); return; }
-    if (phase === 'analyzing') return;
-    if (phase === 'prep') { webCancelPrep(); return; }
-    if (phase === 'rec') { webStop(false); return; }
-    if (phase === 'saved') {
-      if (web.doneSession) webRetryAnalyze(web.doneSession);
-      else webPhase('idle');
       return;
     }
-    if (phase === 'idle') { webStartPrep(); return; }
-    if (phase === 'offline') { webOnOfflineRetry(); return; }
-    if (phase === 'standalone') {
-      if (webHttpsUrl()) location.href = webHttpsUrl();
-      else toast('当前地址不支持网页录音，请用 HTTPS 打开或使用手机 App');
+    const target = WEBJOB.session;
+    if (target && job.session && job.session !== target &&
+        PENDING.some(function (r) { return r.session === target; })) {
+      return; // queued behind another session; keep waiting
     }
+    webStopPoll();
+    WEBJOB.session = '';
+    WEBJOB.startedAt = 0;
+    if (!target) return; // background job we did not start: stay quiet
+    if (job.session !== target) { refreshWebStatus(); return; }
+    if (job.state === 'error') { toast('分析失败：' + (job.error || '未知错误')); return; }
+    if (job.state !== 'done') { refreshWebStatus(); return; }
+    try { await refreshNights(false); } catch (e) { /* keep current list */ }
+    const n = target && nightById(target);
+    if (n && store.nightId !== target) switchNight(target, { silent: true });
+    paintMe();
+    setTabBadges();
+    toast(n ? '分析完成 · 已生成新的一晚' : '分析完成，但没有可展示的内容');
   }
 
-  function webOnOfflineRetry() {
-    refreshNights(false).then(function () {
-      renderTonightLast();
-      if (CAN_CAPTURE) webPhase('idle');
-      else { renderStandalone(); decorateStandalone(); }
-      paintMe();
-      applyRoute();
-      setTabBadges();
+  function webStartAnalyze(sid) {
+    if (!sid) return;
+    WEBJOB.session = sid;
+    WEBJOB.startedAt = Date.now();
+    renderPending();
+    apiSend('POST', '/analyze', { session: sid }).then(function (r) {
+      if (!r || !r.ok) throw new Error((r && r.error) || '无法开始分析');
+      webTrackJob(sid);
+    }).catch(function (e) {
+      WEBJOB.session = '';
+      WEBJOB.startedAt = 0;
+      toast('无法分析：' + (e && e.message ? e.message : '未知错误'));
       refreshWebStatus();
-      toast('已恢复 · 共 ' + NIGHTS.length + ' 晚');
-    }).catch(renderOffline);
+    });
   }
 
-  /* ---------- NAS status: pending sessions, job, TLS port ---------- */
+  /* ---------- NAS status: pending sessions, job ---------- */
 
   function applyWebInfo(st) {
     if (!st) return;
     const info = st.info || {};
-    if (info.tls_port) WEBINFO.tls_port = info.tls_port;
-    if (info.segmentSeconds) WEBINFO.segmentSeconds = info.segmentSeconds;
     if (info.version) WEBINFO.version = info.version;
     WEBINFO.loaded = true;
     if (Array.isArray(st.pending)) PENDING = st.pending;
     WEBINFO.jobAnalyzing = !!(st.job && st.job.state === 'analyzing');
-    if (!NATIVE) {
-      renderPending();
-      const seg = $('#meSegment');
-      if (seg) seg.textContent = Math.round((WEBINFO.segmentSeconds || 300) / 60) + ' 分钟 / 段';
-      if (rec.phase === 'standalone') decorateStandalone();
-    }
+    if (!NATIVE) renderPending();
   }
 
   function refreshWebStatus() {
@@ -1743,7 +1276,7 @@
     if (NATIVE) return;
     const block = $('#pendingBlock');
     if (!block) return;
-    const show = (rec.phase === 'idle' || rec.phase === 'standalone') && PENDING.length > 0;
+    const show = rec.phase === 'standalone' && PENDING.length > 0;
     block.hidden = !show;
     if (!show) return;
     const rows = PENDING;
@@ -1751,64 +1284,53 @@
     const when = String(first.at || '').slice(5, 16);
     $('#pendingCount').textContent = rows.length + ' 段';
     const durTxt = (first.seconds || 0) < 60 ? Math.max(1, Math.round(first.seconds || 0)) + ' 秒' : humanDur(first.seconds || 0);
-    $('#pendingText').textContent = rows.length === 1
+    let txt = rows.length === 1
       ? ('发现 1 段尚未分析的录音 · ' + when + ' · ' + durTxt + ' · ' + first.parts + ' 段')
       : ('发现 ' + rows.length + ' 段尚未分析的录音 · 最新 ' + when + ' · ' + durTxt);
+    const busy = WEBINFO.jobAnalyzing || !!WEBJOB.session;
+    if (busy) txt += ' · NAS 正在分析中…';
+    $('#pendingText').textContent = txt;
     const btn = $('#pendingAnalyzeBtn');
-    btn.disabled = false;
-    btn.textContent = '开始分析';
+    btn.disabled = busy;
+    btn.textContent = busy ? '分析中…' : '开始分析';
     btn.onclick = function () {
+      if (btn.disabled) return;
       btn.disabled = true;
       btn.textContent = '分析中…';
-      webRetryAnalyze(first.session);
+      webStartAnalyze(first.session);
     };
   }
 
   function initWebMode() {
-    if (CAN_CAPTURE) webPhase('idle');
-    else { renderStandalone(); decorateStandalone(); }
+    renderWebMode();
     refreshWebStatus().then(function (st) {
       if (!st) return;
       const job = st.job || {};
-      if (job.state === 'analyzing' && job.session) webStartAnalyzePoll(job.session);
+      if (job.state === 'analyzing' && job.session) webTrackJob(job.session);
     });
   }
 
   function openNasSheet() {
     const host = location.host || '—';
     const secure = window.isSecureContext === false ? '非安全上下文' : '安全上下文';
-    const mic = CAN_CAPTURE
-      ? '可用（' + (location.protocol === 'https:' ? 'HTTPS' : 'localhost/安全上下文') + '）'
-      : '不可用（需 HTTPS 或 localhost）';
-    const httpsUrl = webHttpsUrl();
     const rows = [
       ['服务地址', host],
       ['页面协议', location.protocol.replace(':', '') + ' · ' + secure],
-      ['网页录音', mic],
-      ['录音分段', Math.round((WEBINFO.segmentSeconds || 300) / 60) + ' 分钟 / 段 · 16 kHz PCM16 单声道'],
+      ['录音方式', '仅手机 App（网页版不录音）'],
       ['分析位置', 'NAS 上完成（watch.py · Python）'],
       ['待分析录音', PENDING.length + ' 段'],
       ['NAS 分析队列', WEBINFO.jobAnalyzing ? '正在分析' : '空闲'],
-      ['版本', 'good_sleep App ' + (WEBINFO.version || '1.0.0')]
+      ['版本', 'good_sleep App ' + (WEBINFO.version || '1.1.0')]
     ];
-    let html = '<div class="sheet-grab"><i></i></div><div class="sheet-body">' +
-      '<div class="sheet-title-row"><h2>NAS 服务与网页录音</h2>' +
+    const html = '<div class="sheet-grab"><i></i></div><div class="sheet-body">' +
+      '<div class="sheet-title-row"><h2>NAS 服务信息</h2>' +
       '<button class="iconbtn iconbtn--sm" type="button" data-close-sheet aria-label="关闭">' + icon('x', 16) + '</button></div>' +
-      '<p class="sheet-lede">NAS 版 App 与手机 App 功能一致：看报告、核验、回放，也可以直接用浏览器录音，音频写入 NAS 后自动分析成新的一晚。</p>' +
+      '<p class="sheet-lede">网页版用于看报告、核验和回放；整夜录音请在手机 App 中进行，上传到 NAS 后会自动出现在这里。</p>' +
       '<div class="card set-card" style="margin-bottom:12px">' +
       rows.map(function (r) {
         return '<div class="set-row"><span class="lbl">' + esc(r[0]) + '</span><span class="val mono">' + esc(r[1]) + '</span></div>';
-      }).join('') + '</div>';
-    if (!CAN_CAPTURE) {
-      html += '<p class="sheet-lede">浏览器只允许在 HTTPS 页面使用麦克风。' +
-        (httpsUrl
-          ? '打开 <span class="mono">' + esc(httpsUrl) + '</span>（自签证书，首次需点“高级 → 继续前往”）即可启用网页录音。'
-          : '请通过 HTTPS 打开本页，或使用手机 App 录音后上传。') + '</p>';
-      if (httpsUrl) {
-        html += '<a class="btn btn--primary btn--xl" href="' + esc(httpsUrl) + '">用 HTTPS 打开并启用网页录音</a>';
-      }
-    }
-    html += '<button class="btn btn--ghost" type="button" data-close-sheet>关闭</button></div></div>';
+      }).join('') + '</div>' +
+      '<button class="btn btn--ghost" type="button" data-close-sheet>关闭</button></div></div>';
     openSheet('nasinfo', html, null);
   }
 
@@ -1878,16 +1400,7 @@
           return;
         }
       }
-      if (!NATIVE && rec.phase === 'standalone') {
-        if (webHttpsUrl()) location.href = webHttpsUrl();
-        else toast('当前地址不支持网页录音，请用 HTTPS 打开或使用手机 App');
-        return;
-      }
-      if (!NATIVE && rec.phase === 'saved') {
-        if (CAN_CAPTURE) webPhase('idle');
-        else { renderStandalone(); decorateStandalone(); refreshWebStatus(); }
-        return;
-      }
+      if (!NATIVE) return;
       go('report', { verify: '1' });
     });
     $('#openMeBtn').addEventListener('click', function () { go('me'); });
@@ -3317,21 +2830,19 @@
       if (rs) rs.hidden = false;
     } else {
       const ns = $('#nasHint');
-      if (ns) ns.textContent = CAN_CAPTURE
-        ? '已连接家庭 NAS；网页录音直接写入 NAS 并分析'
-        : '已连接家庭 NAS；当前地址不能录音，可用 HTTPS 打开';
+      if (ns) ns.textContent = '已连接家庭 NAS；网页版可看报告、核验与回放（录音请在手机 App 中进行）';
       const aw = $('#meAnalyzeWhere');
       if (aw) aw.textContent = 'NAS 上完成（watch.py）';
       const upv = $('#meUploadVal');
-      if (upv) upv.textContent = '无需上传 · 直接写入 NAS';
+      if (upv) upv.textContent = '网页版不录音 · 手机 App 录制并上传';
       const seg = $('#meSegment');
-      if (seg) seg.textContent = Math.round((WEBINFO.segmentSeconds || 300) / 60) + ' 分钟 / 段';
+      if (seg) seg.textContent = '由手机 App 设置';
       const rs = $('#recSettingsBtn');
       if (rs) rs.hidden = false;
       const rl = $('#recSettingsLabel');
       if (rl) {
-        rl.innerHTML = 'NAS 服务与网页录音<small style="display:block;color:var(--muted);font-size:11.5px;font-weight:400">' +
-          '服务地址、HTTPS 录音、待分析队列与分析位置</small>';
+        rl.innerHTML = 'NAS 服务信息<small style="display:block;color:var(--muted);font-size:11.5px;font-weight:400">' +
+          '服务地址、分析队列、待分析录音与版本</small>';
       }
     }
   }

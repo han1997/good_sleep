@@ -6,18 +6,14 @@ services:
     network_mode: bridge
     ports:
       - 8099:8099
-      - 8098:8098
     volumes:
       # 飞牛 WebDAV(/webdav/sleep) 对应的真实路径
       - /vol1/1000/webdav/sleep:/data
-      # 自签证书（deploy_nas.py 首次部署时生成，不入库）：供浏览器麦克风录音走 HTTPS
-      - ./tls:/tls:ro
     environment:
       - TZ=Asia/Shanghai
     user: "1000:1001"
     command: ["python", "-m", "sleepaudio", "watch", "--dir", "/data",
-              "--interval", "20", "--serve", "8099", "--keep-days", "30",
-              "--tls-port", "8098", "--tls-cert", "/tls/cert.pem", "--tls-key", "/tls/key.pem"]
+              "--interval", "20", "--serve", "8099", "--keep-days", "30"]
     cpus: "2.0"
     mem_limit: 1g
     logging:

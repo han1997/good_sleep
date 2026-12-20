@@ -241,42 +241,27 @@ apt/pip 出口被代理拦截，联网安装会失败。
 异地时把 WebDAV 地址换成 Tailscale 的 `100.82.150.63`，手机装 Tailscale 即可，
 不用暴露公网端口。
 
-## NAS 网页版 App（与手机 App 功能一致）
+## NAS 网页版 App（看报告、核验与回放）
 
-`http://<NAS>:8099/app/` 与手机 App 共用同一份前端（`analyze/sleepaudio/appui/`），
-功能对齐：
+`http://<NAS>:8099/app/` 与手机 App 共用同一份前端（`analyze/sleepaudio/appui/`）。
+**网页版不录音**：整夜录音只在手机 App 内进行（手机 App 后台服务可整夜运行；浏览器/移动
+网页锁屏或切后台后会暂停，不适合整夜录制）。录音上传到 NAS 后会自动出现在网页版。
 
-- **今晚**：浏览器直接录音 — 测 2 秒环境电平 → 10 秒倒计时 → 录音中每 ~2 秒把
-  16 kHz PCM16 单声道通过 `POST /api/record/chunk` 写入 NAS（自动按 5 分钟切
-  `part-NNN.wav`）→ 停止后 NAS 立即用 `watch.py` 同一条分析管线生成报告 → 看报告。
-  中途关页面/断网超过 90 秒的会话会被自动收尾成待分析录音。
-- **待分析的录音**：WebDAV 上传或中断留下的原始会话显示在「今晚」页，可一键
-  `POST /api/analyze` 让 NAS 分析（否则也会被后台 20 秒扫描自动处理）。
+- **今晚**：显示上一晚概览与「网页版不录音」说明（录音请用手机 App）；发现尚未分析的
+  录音（WebDAV 上传、上传中断等）时显示「待分析的录音」卡片，可一键触发 NAS 分析
+  （`POST /api/analyze`，否则后台每 20 秒扫描也会自动处理）。
 - **报告 / 回放 / 我的**：与手机相同（核验写回 `labels.csv`、统计修正、已修正页、
-  跳过安静连放、清空核验）；「我的」页的录音参数换成 NAS 的真实值，并提供
-  「NAS 服务与网页录音」信息面板；NAS 版一次加载全部历史夜晚（`/api/nights?limit=200`，
-  默认仍为 12 以免手机 API 负载变大）。
+  跳过安静连放、清空核验）；NAS 版一次加载全部历史夜晚（`/api/nights?limit=200`，
+  默认仍为 12 以免手机 API 负载变大）；「我的」页提供「NAS 服务信息」面板，说明录音
+  仅由手机 App 完成。
 
-**浏览器麦克风需要安全上下文**：Chrome/Safari 只允许 `https://` 或 `localhost`
-使用 `getUserMedia`。因此服务额外在 **8098** 端口提供 HTTPS（自签证书），
-`http://<NAS>:8099/app/` 的「今晚」页会引导到 `https://<NAS>:8098/app/`
-（首次需点「高级 → 继续前往」，之后可在该页直接录音）。
-证书由 `analyze/tools/deploy_nas.py` 首次部署时用 `cryptography` 生成到
-`analyze/tls/`（已 `.gitignore`，不入库），随部署上传到 NAS 的 `tls/` 并挂载进容器。
-若没有证书，HTTP 版仍然可用，只是「今晚」页显示网页录音未启用，并保留待分析
-会话分析等功能。网页录音会被标注为 `audio_source: browser-webaudio`，报告里会
-提示浏览器可能做了 AGC/降噪。
-
-**新增接口**（`analyze/sleepaudio/webapi.py`，由 `appapi.py` 转发）：
+**分析任务接口**（`analyze/sleepaudio/webapi.py`，由 `appapi.py` 转发）：
 
 | 方法 | 路径 | 作用 |
 |---|---|---|
-| POST | `/api/record/start` | 创建 `session-<时间>` 并打开 `part-000.wav` |
-| POST | `/api/record/chunk?session=ID` | 追加 PCM16 LE 16 kHz 单声道原始字节（≤1 MB/次） |
-| POST | `/api/record/stop` | 封段写 `meta.json`，后台分析 |
-| POST | `/api/record/abort` | 仅丢弃本次进程内创建且仍在录的会话 |
-| GET | `/api/status` | 当前分析任务、进行中录音、待分析会话、TLS 端口、版本 |
+| GET | `/api/status` | 当前分析任务、排队、待分析会话、版本 |
 | POST | `/api/analyze` | `{session?}` 触发 NAS 分析（缺省取最新待分析会话） |
 
-分析任务与 `watch` 主循环共用 `webapi.ANALYZE_LOCK`；`watch` 会跳过仍在上传分片的
-活动录音，避免把未写完的分段提前固化进增量状态。
+分析任务与 `watch` 主循环共用 `webapi.ANALYZE_LOCK`，同一时间只运行一个任务，其余排队。
+服务只暴露 `8099` 一个 HTTP 端口；此前的 `/api/record/*` 与 HTTPS（8098）随网页录音
+一并移除。

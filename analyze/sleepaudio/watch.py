@@ -385,9 +385,6 @@ class _Server(ThreadingHTTPServer):
         exc = _sys.exc_info()[1]
         if isinstance(exc, (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)):
             return
-        import ssl as _ssl
-        if isinstance(exc, _ssl.SSLError):
-            return  # e.g. plain HTTP sent to the HTTPS port, or a rejected self-signed cert
         super().handle_error(request, client_address)
 
 
@@ -396,23 +393,10 @@ def _make_server(root: Path, port: int) -> _Server:
     return _Server(("0.0.0.0", port), handler)
 
 
-def serve(root: Path, port: int, tls_port: int = 0,
-          tls_cert: str = "", tls_key: str = "") -> None:
-    """Serve reports/App over HTTP; optionally HTTPS too (browser mic needs it)."""
+def serve(root: Path, port: int) -> None:
+    """Serve reports and the (read-only) App over HTTP."""
     httpd = _make_server(root, port)
     print(f"serving reports on http://0.0.0.0:{port}", flush=True)
-    if tls_port and tls_cert and tls_key and Path(tls_cert).is_file() and Path(tls_key).is_file():
-        import ssl
-        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        ctx.load_cert_chain(certfile=tls_cert, keyfile=tls_key)
-        https = _make_server(root, tls_port)
-        https.socket = ctx.wrap_socket(https.socket, server_side=True)
-        webapi.set_tls_port(tls_port)
-        threading.Thread(target=https.serve_forever, daemon=True, name="https").start()
-        print(f"serving App on https://0.0.0.0:{tls_port} (self-signed; for browser recording)",
-              flush=True)
-    else:
-        webapi.set_tls_port(None)
     httpd.serve_forever()
 
 
@@ -422,21 +406,15 @@ def sessions(root: Path) -> list[Path]:
 
 def watch(root: str | Path, cfg: Config, interval_s: float = 20.0,
           once: bool = False, keep_days: float = 0.0,
-          serve_port: int = 0, tls_port: int = 0,
-          tls_cert: str = "", tls_key: str = "") -> None:
+          serve_port: int = 0) -> None:
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
-    webapi.configure(cfg, root)
+    webapi.configure(cfg)
     print(f"watching {root} every {interval_s:.0f}s", flush=True)
     if serve_port:
-        threading.Thread(target=serve,
-                         args=(root, serve_port, tls_port, tls_cert, tls_key),
-                         daemon=True).start()
+        threading.Thread(target=serve, args=(root, serve_port), daemon=True).start()
     while True:
-        webapi.reap_stale(root)
         for session in sessions(root):
-            if webapi.is_recording(session.name):
-                continue  # browser is still streaming into this session
             try:
                 with webapi.ANALYZE_LOCK:
                     info = analyze_session(session, cfg)

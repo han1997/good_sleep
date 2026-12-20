@@ -10,8 +10,8 @@ Mounted on the same HTTP port as the report viewer (see watch.py):
     POST   /api/nights/<session>/labels   {key, verdict, label} | {key, remove:true}
     DELETE /api/nights/<session>/labels   clear all labels of that night
 
-Web recorder / job endpoints live in webapi.py (/api/record/*, /api/status,
-/api/analyze) and are routed there below.
+Analysis-job endpoints live in webapi.py (/api/status, /api/analyze) and are
+routed there below. The NAS web page does not record; audio comes from the phone App.
 
 The App model mirrors what prototype/mobile/mobile.js renders, so the UI only
 needs to hydrate an array instead of translating fields on every render. All
@@ -581,15 +581,34 @@ def handle_get(handler, parsed, root: Path) -> bool:
     return True
 
 
+def _drain_body(handler, limit: int = 65536) -> None:
+    """Read and drop a small rejected request body so the socket closes cleanly."""
+    try:
+        length = int(handler.headers.get("Content-Length") or 0)
+    except ValueError:
+        length = 0
+    if length <= 0 or length > limit:
+        return
+    try:
+        while length > 0:
+            buf = handler.rfile.read(min(65536, length))
+            if not buf:
+                break
+            length -= len(buf)
+    except OSError:
+        pass
+
+
 def handle_post(handler, parsed, root: Path) -> bool:
-    """POST/DELETE /api/nights/<session>/labels. Other methods are not handled."""
+    """POST/DELETE /api/nights/<session>/labels and /api/analyze."""
     path = parsed.path
     if not path.startswith("/api/"):
         return False
-    if path.startswith("/api/record/") or path == "/api/analyze":
+    if path == "/api/analyze":
         return webapi.handle_post(handler, parsed, root)
     parts = [p for p in path.split("/") if p]
     if not (len(parts) == 4 and parts[:2] == ["api", "nights"] and parts[3] == "labels"):
+        _drain_body(handler)
         _json(handler, 404, {"ok": False, "error": "unknown api"})
         return True
     method = getattr(handler, "command", "POST")

@@ -1356,7 +1356,7 @@ html[data-native] .statusbar { display: none; }
 html[data-native] .sb-island { display: none; }
 html[data-native] .phone-wrap { height: 100vh; height: 100dvh; }
 
-/* Web recorder parity: pending NAS sessions + NAS info rows in the sheet */
+/* NAS web page: pending sessions card + NAS info rows in the sheet */
 .pending-card { padding: 14px 15px; display: flex; flex-direction: column; gap: 12px; }
 .pending-text { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.6; }
 .nas-note { margin: 12px 0 0; color: var(--muted); font-size: 12px; line-height: 1.65; word-break: break-all; }

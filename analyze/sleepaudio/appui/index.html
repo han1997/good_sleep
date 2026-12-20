@@ -23,7 +23,7 @@
     <span class="wordmark"><i></i>good_sleep</span>
     <p class="kicker stage-kicker">APP FOR NAS · V2.0</p>
     <h1>把报告和回放，<br>装回手机里。</h1>
-    <p class="stage-lede">这个页面由家庭 NAS 直接提供：读取每晚的分析结果、逐条核验最不确定的声音、跳过安静听回放；在浏览器里也能直接录音（需 HTTPS，或本机 localhost），写入 NAS 后自动分析并出现在这里。手机 App 与网页版功能一致。</p>
+    <p class="stage-lede">这个页面由家庭 NAS 直接提供：读取每晚的分析结果、逐条核验最不确定的声音、跳过安静听回放；网页版不录音，整夜录音请在手机 App 里进行，上传到 NAS 后会自动出现在这里。</p>
     <div class="stage-actions">
       <a class="btn btn--outline btn--sm" href="flows.html">设计与交互流程</a>
       <button class="btn btn--ghost btn--sm" type="button" data-theme-toggle>切换明暗</button>
@@ -33,9 +33,9 @@
       <span><b>试 02</b>回放页切到“跳过安静”，用上一 / 下一事件跳着听</span>
       <span><b>试 03</b>报告 / 回放右上角可切换夜晚</span>
       <span><b>试 04</b>我的页查看原始数据，或清空这一晚的核验记录</span>
-      <span><b>试 05</b>今晚页点“开始录音”：测电平 → 倒计时 → 浏览器 PCM 写入 NAS → NAS 分析成报告</span>
+      <span><b>试 05</b>今晚页查看上一晚概览；有上传后尚未分析的录音时可一键触发 NAS 分析</span>
     </div>
-    <p class="stage-foot">数据来自 NAS 的 <span class="mono">session-*/report/summary.json</span>，片段来自 <span class="mono">report/clips</span>。写入只有核验标签 <span class="mono">labels.csv</span> 与网页录音产生的新会话（原始分段 WAV 不经 HTTP 暴露）。窄屏打开时全屏作为手机应用使用。</p>
+    <p class="stage-foot">数据来自 NAS 的 <span class="mono">session-*/report/summary.json</span>，片段来自 <span class="mono">report/clips</span>。网页版可写入的只有核验标签 <span class="mono">labels.csv</span> 与待分析会话的分析任务（原始分段 WAV 不经 HTTP 暴露）。窄屏打开时全屏作为手机应用使用。</p>
   </aside>
 
   <div class="phone-wrap">
@@ -247,7 +247,7 @@
                     <span>判定规则与口径</span>
                     <span class="arr"><span data-icon="chevron-right" data-icon-size="15"></span></span>
                   </button>
-                  <div class="set-row"><span class="lbl">版本</span><span class="val mono" id="verVal">1.0.0 · 手机 + NAS</span></div>
+                  <div class="set-row"><span class="lbl">版本</span><span class="val mono" id="verVal">1.1.0 · 手机 + NAS</span></div>
                 </div>
                 <p class="set-note">本工具不是医疗器械，不用于诊断或治疗。疑似呼吸间隙只是“值得回听”的候选，不是 AHI。若出现憋醒、白天嗜睡或晨起头痛，请做 HSAT / PSG。</p>
               </section>

@@ -46,10 +46,6 @@ def _build_parser() -> argparse.ArgumentParser:
                    help="delete finished session audio older than N days (0 = keep)")
     w.add_argument("--serve", type=int, default=0,
                    help="also serve reports over HTTP on this port")
-    w.add_argument("--tls-port", type=int, default=0,
-                   help="also serve the App over HTTPS on this port (needed for browser recording)")
-    w.add_argument("--tls-cert", default="", help="PEM certificate for --tls-port")
-    w.add_argument("--tls-key", default="", help="PEM private key for --tls-port")
     w.add_argument("--config", default=None)
 
     c = sub.add_parser("compare", help="compare analyzed nights")
@@ -98,8 +94,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "watch":
         cfg = Config.from_json(args.config) if args.config else Config()
-        watch(args.dir, cfg, args.interval, args.once, args.keep_days, args.serve,
-              args.tls_port, args.tls_cert, args.tls_key)
+        watch(args.dir, cfg, args.interval, args.once, args.keep_days, args.serve)
         return 0
 
     if args.command == "pull":

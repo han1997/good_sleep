@@ -1,4 +1,4 @@
-"""Tests for the NAS web recorder / analysis-job API (webapi.py).
+"""Tests for the NAS analysis-job API (webapi.py; the web page does not record).
 
 Run from the repository root:
     PYTHONPATH=analyze python -m unittest discover -s analyze/tests -v
@@ -23,7 +23,6 @@ from sleepaudio import appapi, watch, webapi
 
 REPO = Path(__file__).resolve().parents[2]
 SAMPLE = REPO / "analyze" / "sample-report"
-SAMPLE_SID = "session-20261210-225100"
 
 
 def _pcm(seconds: float, freq: float = 210.0, amp: float = 0.05) -> bytes:
@@ -79,10 +78,6 @@ class WebApiTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls) -> None:
-        # Never leave an active fake recording that would break the next class.
-        for st in list(webapi._ACTIVE.values()):
-            webapi._finalize(st)
-            shutil.rmtree(st["path"], ignore_errors=True)
         webapi._QUEUE.clear()
         cls.httpd.shutdown()
         cls.httpd.server_close()
@@ -102,77 +97,23 @@ class WebApiTests(unittest.TestCase):
         except urllib.error.HTTPError as exc:
             return exc.code, json.loads(exc.read())
 
-    def test_status_shape_and_unknown_routes(self) -> None:
+    def test_status_shape_and_recording_removed(self) -> None:
         status, data = self._req("GET", "/api/status")
         self.assertEqual(status, 200)
         self.assertTrue(data["ok"])
         self.assertIn("job", data)
         self.assertIn("pending", data)
-        self.assertIn("recording", data)
-        self.assertEqual(data["info"]["segmentSeconds"], webapi.SEGMENT_SECONDS)
+        self.assertNotIn("recording", data)
+        self.assertNotIn("tls_port", data["info"])
         self.assertEqual(data["info"]["version"], webapi.APP_VERSION)
         self.assertEqual(self._req("GET", "/api/info")[0], 200)
-        # Recording endpoints reject non-JSON / wrong sessions without touching disk.
-        self.assertEqual(self._req("POST", "/api/record/start", b"x", "text/plain")[0], 415)
-        self.assertEqual(self._req("POST", "/api/record/stop", {"session": "session-nope"})[0], 404)
-        self.assertEqual(self._req("POST", "/api/record/abort", {"session": "session-nope"})[0], 404)
-
-    def test_record_chunks_stop_analyze_end_to_end(self) -> None:
-        status, data = self._req("POST", "/api/record/start", {})
-        self.assertEqual(status, 200)
-        sid = data["session"]
-        self.assertTrue(sid.startswith("session-"))
-        self.assertEqual(data["sampleRate"], 16000)
-
-        chunk = _pcm(1.0)
-        total = 0.0
-        for i in range(3):
-            st, res = self._req("POST", "/api/record/chunk?session=" + sid, chunk,
-                                "application/octet-stream")
-            self.assertEqual(st, 200)
-            total = res["seconds"]
-            self.assertEqual(res["part"], 1)
-        self.assertAlmostEqual(total, 3.0, places=1)
-        # While active, the session is reported as recording and hidden from pending.
-        status, st_data = self._req("GET", "/api/status")
-        self.assertTrue(any(r["session"] == sid for r in st_data["recording"]))
-        self.assertFalse(any(r["session"] == sid for r in st_data["pending"]))
-        # A chunk for a path-like session is rejected without touching anything.
-        self.assertEqual(self._req("POST", "/api/record/chunk?session=../x", chunk,
+        # The web page no longer records: every /api/record/* route is gone.
+        for path, body in (("/api/record/start", {}), ("/api/record/stop", {"session": "x"}),
+                           ("/api/record/abort", {"session": "x"})):
+            self.assertEqual(self._req("POST", path, body)[0], 404)
+            self.assertFalse((self.tmp / "session-x").exists())
+        self.assertEqual(self._req("POST", "/api/record/chunk?session=session-x", b"\x00\x00",
                                    "application/octet-stream")[0], 404)
-
-        status, data = self._req("POST", "/api/record/stop", {"session": sid})
-        self.assertEqual(status, 200)
-        # Further chunks are refused once stopped.
-        self.assertEqual(self._req("POST", "/api/record/chunk?session=" + sid, chunk,
-                                   "application/octet-stream")[0], 404)
-
-        job = _wait_job(self.base)
-        self.assertEqual(job["state"], "done", job.get("error"))
-        self.assertEqual(job["session"], sid)
-        self.assertAlmostEqual(job["result"]["duration_s"], 3.0, delta=0.3)
-        self.assertIn("/report/report.html", job["result"]["report_url"])
-        self.assertTrue((self.tmp / sid / "report" / "summary.json").is_file())
-        meta = json.loads((self.tmp / sid / "meta.json").read_text(encoding="utf-8"))
-        self.assertFalse(meta["partial"])
-        self.assertEqual(meta["audio_source"], "browser-webaudio")
-
-        nights = _get_json(self.base, "/api/nights?limit=50")["nights"]
-        self.assertIn(sid, [n["id"] for n in nights])
-
-    def test_abort_discards_only_active_recording(self) -> None:
-        status, data = self._req("POST", "/api/record/start", {})
-        sid = data["session"]
-        self._req("POST", "/api/record/chunk?session=" + sid, _pcm(0.5), "application/octet-stream")
-        status, res = self._req("POST", "/api/record/abort", {"session": sid})
-        self.assertEqual(status, 200)
-        self.assertTrue(res["aborted"])
-        self.assertFalse((self.tmp / sid).exists())
-        # A finished session (with a report) can never be aborted.
-        session = self.tmp / SAMPLE_SID
-        shutil.copytree(SAMPLE, session / "report")
-        self.assertEqual(self._req("POST", "/api/record/abort", {"session": SAMPLE_SID})[0], 404)
-        self.assertTrue((session / "report" / "summary.json").is_file())
 
     def test_pending_upload_analyzed_on_demand(self) -> None:
         sid = "session-pending-upload-1"
