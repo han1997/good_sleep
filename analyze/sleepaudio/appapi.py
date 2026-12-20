@@ -39,8 +39,8 @@ from . import view
 APP_DIR = Path(__file__).resolve().parent / "appui"
 MAX_NIGHTS = 12
 AUDIT_KINDS = ("snore", "talk", "cough")
-GAP_LABELS = ("notgap", "long", "other", "unclear")
-EVENT_LABELS = ("talk", "cough", "snore", "env", "unclear")
+GAP_LABELS = ("notgap", "long", "other", "breath", "unclear")
+EVENT_LABELS = ("talk", "cough", "snore", "breath", "env", "unclear")
 SESSION_RE = re.compile(r"^session-[A-Za-z0-9._-]+$")
 KEY_RE = re.compile(r"^(snore|talk|cough|gap)@\d+(?:\.\d+)?$")
 LABELS_HEADER = ["key", "kind", "verdict", "label", "start_s", "updated_at"]

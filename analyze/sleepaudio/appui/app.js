@@ -1564,7 +1564,7 @@
   /* ---------- event sheet & verification queue ---------- */
 
   const REASONS = {
-    talk: '梦话', cough: '咳嗽', snore: '鼾声', env: '环境声', unclear: '听不清',
+    talk: '梦话', cough: '咳嗽', snore: '鼾声', breath: '呼吸声', env: '环境声', unclear: '听不清',
     notgap: '不是间隙', long: '安静超过 45 秒', other: '期间有声音'
   };
 
@@ -1594,10 +1594,11 @@
         { id: 'notgap', label: '不是间隙' },
         { id: 'long', label: '安静超过 45 秒' },
         { id: 'other', label: '期间有声音' },
+        { id: 'breath', label: '呼吸声' },
         { id: 'unclear', label: '听不清' }
       ];
     }
-    return ['talk', 'cough', 'snore', 'env', 'unclear']
+    return ['talk', 'cough', 'snore', 'breath', 'env', 'unclear']
       .filter(function (id) { return id !== item.kind; })
       .map(function (id) { return { id: id, label: REASONS[id] }; });
   }

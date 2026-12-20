@@ -98,16 +98,24 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(ok(self.session, {"key": "snore@10.5", "verdict": "wrong"})[0], 400)
         self.assertEqual(ok(self.session, {"key": "snore@10.5", "verdict": "wrong", "label": "snore"})[0], 400)
         self.assertEqual(ok(self.session, {"key": "snore@10.5", "verdict": "wrong", "label": "env"})[0], 200)
+        self.assertEqual(ok(self.session, {"key": "talk@12", "verdict": "wrong", "label": "breath"})[0], 200)
         self.assertEqual(ok(self.session, {"key": "gap@20", "verdict": "wrong", "label": "long"})[0], 200)
         self.assertEqual(ok(self.session, {"key": "gap@20", "verdict": "wrong", "label": "cough"})[0], 400)
+        self.assertEqual(ok(self.session, {"key": "gap@21", "verdict": "wrong", "label": "breath"})[0], 200)
         self.assertEqual(ok(self.session, {"key": "bogus@1", "verdict": "right"})[0], 400)
         rows = appapi.read_labels(self.session)
         self.assertEqual(rows, [
             {"key": "snore@10.5", "v": "wrong", "label": "env"},
+            {"key": "talk@12", "v": "wrong", "label": "breath"},
             {"key": "gap@20", "v": "wrong", "label": "long"},
+            {"key": "gap@21", "v": "wrong", "label": "breath"},
         ])
         ok(self.session, {"key": "snore@10.5", "remove": True})
-        self.assertEqual(appapi.read_labels(self.session), [{"key": "gap@20", "v": "wrong", "label": "long"}])
+        self.assertEqual(appapi.read_labels(self.session), [
+            {"key": "talk@12", "v": "wrong", "label": "breath"},
+            {"key": "gap@20", "v": "wrong", "label": "long"},
+            {"key": "gap@21", "v": "wrong", "label": "breath"},
+        ])
         ok(self.session, {"reset": True})
         self.assertEqual(appapi.read_labels(self.session), [])
         self.assertIn("key,kind,verdict,label,start_s,updated_at", (self.session / "labels.csv").read_text(encoding="utf-8"))
