@@ -333,11 +333,6 @@
     const h = Math.floor(tt / 3600), m = Math.floor((tt % 3600) / 60), s = Math.floor(tt % 60);
     return withSec === false ? pad2(h) + ':' + pad2(m) : pad2(h) + ':' + pad2(m) + ':' + pad2(s);
   }
-  function span(sec) {
-    const t = Math.max(0, Math.round(sec || 0));
-    const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
-    return h ? h + ':' + pad2(m) + ':' + pad2(s) : pad2(m) + ':' + pad2(s);
-  }
   function fmtSec(sec) {
     const t = Math.max(0, Math.round(sec || 0));
     const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
@@ -1320,7 +1315,7 @@
       ['分析位置', 'NAS 上完成（watch.py · Python）'],
       ['待分析录音', PENDING.length + ' 段'],
       ['NAS 分析队列', WEBINFO.jobAnalyzing ? '正在分析' : '空闲'],
-      ['版本', 'good_sleep App ' + (WEBINFO.version || '1.1.0')]
+      ['版本', 'good_sleep App ' + (WEBINFO.version || '1.1.1')]
     ];
     const html = '<div class="sheet-grab"><i></i></div><div class="sheet-body">' +
       '<div class="sheet-title-row"><h2>NAS 服务信息</h2>' +
@@ -1730,9 +1725,9 @@
     if (talk) segs.push('梦话 ' + talk);
     if (cough) segs.push('咳嗽 ' + cough);
     const readout = $('#tlReadout');
-    if (readout) readout.innerHTML = '<b>' + wall(night, t, false) + '</b><span>' + segs.join(' · ') + '</span>';
+    if (readout) readout.innerHTML = '<b>' + wall(night, t) + '</b><span>' + segs.join(' · ') + '</span>';
     const btn = $('#tlPlayBtn');
-    if (btn) btn.textContent = '从 ' + wall(night, t, false) + ' 听起';
+    if (btn) btn.textContent = '从 ' + wall(night, t) + ' 听起';
   }
 
   function bindTimelineScrub(night) {
@@ -1906,7 +1901,7 @@
       '<div class="wave" id="esWave" style="--p:0%" role="slider" aria-label="片段进度">' + waveHTML(item.key) + '</div>' +
       '<div class="es-player-row">' +
       '<button class="play-circle" id="esPlay" type="button" aria-label="播放">' + icon('play', 20) + '</button>' +
-      '<div class="es-times"><span id="esCur">0:00</span><span class="sep">/</span><span id="esDur">' + fmtSec(item.dur) + '</span></div>' +
+      '<div class="es-times"><span id="esCur">' + wall(night, item.start) + '</span><span class="sep">–</span><span id="esDur">' + wall(night, item.start + item.dur) + '</span></div>' +
       '<span class="es-hint">' + (item.clip ? '片段 · 峰值已归一' : '没有单独导出的片段') + '</span>' +
       '</div></div>' +
       '<div class="es-grid">' + grid + '</div>' +
@@ -1928,10 +1923,12 @@
     const f = p.d ? clamp(p.t / p.d, 0, 1) : 0;
     const wave = $('#esWave');
     if (wave) wave.style.setProperty('--p', (f * 100).toFixed(1) + '%');
+    const night = nightById(es.nightId);
+    const item = es.item;
     const cur = $('#esCur');
-    if (cur) cur.textContent = fmtSec(p.t);
+    if (cur) cur.textContent = (night && item) ? wall(night, item.start + Math.min(p.t, item.dur)) : fmtSec(p.t);
     const dur = $('#esDur');
-    if (dur) dur.textContent = fmtSec(p.d || es.item.dur);
+    if (dur) dur.textContent = (night && item) ? wall(night, item.start + item.dur) : fmtSec(p.d || (item ? item.dur : 0));
     const btn = $('#esPlay');
     if (btn) {
       btn.innerHTML = icon(p.playing ? 'pause' : 'play', 20);
@@ -2210,7 +2207,7 @@
       '<section class="card deck-card" aria-label="播放控制">' +
       '<div class="deck-clock-row"><span class="deck-clock" id="dkClock">' + wall(night, 0) + '</span>' +
       '<span class="deck-meta"><span><b id="dkPart">第 1 段</b> / 共 ' + night.parts + ' 段</span>' +
-      '<span id="dkElapsed">已播 0:00 / ' + span(night.reg.duration) + '</span></span></div>' +
+      '<span id="dkRange">' + wall(night, 0, false) + ' – ' + wall(night, night.reg.duration, false) + '</span></span></div>' +
       '<div class="track-host" id="trackHost" role="slider" aria-label="整夜播放位置" tabindex="0"></div>' +
       '<div class="track-legend"><span><i style="background:var(--snore)"></i>鼾声</span>' +
       '<span><i style="background:var(--gap);opacity:.6"></i>间隙</span>' +
@@ -2241,7 +2238,7 @@
 
   function cacheListenEls() {
     L.el = {
-      clock: $('#dkClock'), part: $('#dkPart'), elapsed: $('#dkElapsed'), state: $('#dkState'),
+      clock: $('#dkClock'), part: $('#dkPart'), state: $('#dkState'),
       playBtn: $('#playBtn'), explain: $('#modeExplain'), near: $('#nearList'),
       auto: $('#autoNext'), modeBtns: $$('#modeSeg button'), gainBtns: $$('#gainSeg button')
     };
@@ -2289,7 +2286,7 @@
       const next = cues.find(function (c) { return c.start > L.offset + 0.4; });
       if (next) {
         const delta = Math.max(0, next.start - L.offset);
-        html = '按真实时间走（1 倍速）。下一处声音 <b>' + wall(night, next.start, false) + '</b>，' +
+        html = '按真实时间走（1 倍速）。下一处声音 <b>' + wall(night, next.start) + '</b>，' +
           (delta < 1 ? '就在此刻' : humanShort(delta) + '后') + '；想跳过安静就切回“跳过安静”。';
       } else {
         html = '按真实时间走（1 倍速）。后面没有更多声音了。';
@@ -2327,7 +2324,7 @@
         ? '<span class="bars" aria-label="播放中"><i></i><i></i><i></i><i></i></span>'
         : icon('play', 15);
       html += '<button class="near-item' + (active ? ' is-active' : '') + '" type="button" data-cue="' + c.key + '">' +
-        '<span class="ev-time">' + wall(night, c.start, false) + '</span>' +
+        '<span class="ev-time">' + wall(night, c.start) + '</span>' +
         '<span class="near-info"><span class="tag ' + c.kind + '"><i></i>' + KIND_LABEL[c.kind] + '</span>' +
         '<span class="near-dur">' + meta + '</span></span>' +
         '<span class="near-state">' + st + '</span></button>';
@@ -2343,7 +2340,6 @@
     el.clock.textContent = wall(night, L.offset, true);
     const part = Math.min(night.parts, Math.floor(L.offset / 300) + 1);
     el.part.textContent = '第 ' + part + ' 段';
-    el.elapsed.textContent = '已播 ' + span(L.offset) + ' / ' + span(D);
     el.state.textContent = L.playing ? '播放中' : (L.offset >= D - 0.4 ? '已结束' : '已暂停');
     el.playBtn.innerHTML = icon(L.playing ? 'pause' : 'play', 26);
     el.playBtn.setAttribute('aria-label', L.playing ? '暂停' : '播放');

@@ -34,7 +34,7 @@ SESSION_PREFIX = "session-"
 AUDIO_RE = re.compile(r"/session-([^/]+)/listen/(part-\d+\.wav)")
 GAIN_DEFAULT = 24.0
 GAIN_MAX = 40.0
-LISTEN_MARKER = "sleepaudio-listen-v3"
+LISTEN_MARKER = "sleepaudio-listen-v4"
 
 
 def analyze_session(session: Path, cfg: Config, force: bool = False) -> dict[str, Any]:

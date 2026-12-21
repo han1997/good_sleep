@@ -951,7 +951,7 @@ a { color: inherit; }
   background: color-mix(in srgb, var(--accent) 10%, var(--surface));
   border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
 }
-.near-item .ev-time { font-size: 13px; width: 42px; flex: none; }
+.near-item .ev-time { font-size: 12px; width: 62px; flex: none; }
 .near-item .near-info { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
 .near-item .near-dur { color: var(--muted); font: 500 11.5px/1 var(--font-mono); white-space: nowrap; }
 .near-item .near-state { flex: none; color: var(--faint); display: grid; place-items: center; width: 26px; height: 26px; }

@@ -31,6 +31,16 @@ def _clock(t: float) -> str:
     return f"{h}:{m:02d}:{s:02d}" if h else f"{m:02d}:{s:02d}"
 
 
+def _wall_clock(start_sec: int | None, t: float = 0.0) -> str:
+    """HH:MM:SS at the recording's wall-clock time, or offset when start is unknown."""
+    if start_sec is None:
+        return view.clock(t)
+    sec = int(start_sec + max(0.0, t)) % 86400
+    h, rem = divmod(sec, 3600)
+    m, s = divmod(rem, 60)
+    return f"{h:02d}:{m:02d}:{s:02d}"
+
+
 def _themed_page(
     session: Path, rows: list[dict[str, Any]], result: dict[str, Any], gain_db: int,
 ) -> str:
@@ -47,6 +57,10 @@ def _themed_page(
                              ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     duration = float(result.get("duration_s") or sum(p["d"] for p in rows))
     start_sec = view.start_seconds(result)
+    start_label = _wall_clock(start_sec, 0)
+    end_label = _wall_clock(start_sec, duration)
+    range_label = (f"{start_label} – {end_label}" if start_sec is not None
+                   else f"已播 0:00 / {view.span(duration)}")
     timeline = view.timeline(result)
     timeline_json = json.dumps(timeline, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     title = session.name
@@ -74,7 +88,9 @@ def _themed_page(
       const parts=JSON.parse(document.getElementById('parts-data').textContent), events=JSON.parse(document.getElementById('events-data').textContent), timeline=JSON.parse(document.getElementById('timeline-data').textContent), duration=__DURATION__;
       const audio=document.getElementById('audio'), track=document.querySelector('.track'), error=document.getElementById('error'), labels={snore:'鼾声',talk:'梦话',cough:'短促声',gap:'疑似间隙',noise:'噪声'};
       let offset=0,index=0,gain=__GAIN__,auto=true,playing=false,resizeTimer,nearWindow=-1,finished=false,filter='all';
-      const wall=t=>{if(timeline.startSec===null){const s=Math.floor(Math.max(0,t));return (s>=3600?Math.floor(s/3600)+':':'')+String(Math.floor(s/60)%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}const sec=Math.floor((timeline.startSec+t)%86400);return String(Math.floor(sec/3600)).padStart(2,'0')+':'+String(Math.floor(sec/60)%60).padStart(2,'0')};
+      const pad=n=>String(n).padStart(2,'0');
+      const span=t=>{t=Math.max(0,Math.floor(t));const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return h?h+':'+pad(m)+':'+pad(s):pad(m)+':'+pad(s)};
+      const wall=t=>{if(timeline.startSec===null)return span(t);const sec=Math.floor((timeline.startSec+Math.max(0,t))%86400);return pad(Math.floor(sec/3600))+':'+pad(Math.floor(sec/60)%60)+':'+pad(sec%60)};
       const partAt=t=>{const i=parts.findIndex(p=>t>=p.s&&t<p.s+p.d);return i<0?parts.length-1:i};
       const eventAt=t=>events.findIndex(e=>t>=e.t&&t<=e.t+e.d);
       const nextEvent=after=>events.find(e=>e.t>after);
@@ -84,7 +100,7 @@ def _themed_page(
       function draw(){const w=track.clientWidth,h=120,base=88,bins=timeline.density,max=Math.max(1,...bins);let svg='<line x1="0" y1="'+base+'" x2="'+w+'" y2="'+base+'" stroke="var(--line-2)"/>';bins.forEach((v,i)=>{const bh=(base-8)*v/max;svg+='<rect x="'+(i*w/bins.length)+'" y="'+(base-bh)+'" width="'+Math.max(1,w/bins.length)+'" height="'+bh+'" fill="var(--snore)" opacity=".78"/>'});events.forEach(e=>{const color=e.k==='talk'?'var(--talk)':e.k==='cough'?'var(--cough)':e.k==='gap'?'var(--gap)':'var(--snore)';svg+='<rect x="'+(e.t/duration*w)+'" y="'+(e.k==='gap'?4:base+5)+'" width="'+Math.max(2,e.d/duration*w)+'" height="'+(e.k==='gap'?base-4:5)+'" fill="'+color+'" opacity="'+(e.k==='gap'?'.18':'.85')+'"/>'});svg+='<line id="needle" x1="'+offset/duration*w+'" x2="'+offset/duration*w+'" y1="0" y2="'+base+'" stroke="var(--accent)" stroke-width="2"/>';track.innerHTML=svg;track.setAttribute('aria-valuenow',Math.round(offset))}
       function renderEvents(){const rows=events.map((e,i)=>({e,i})).filter(({e})=>filter==='all'||e.k===filter);document.getElementById('near').innerHTML=rows.map(({e,i})=>'<li data-event-index="'+i+'"><time>'+wall(e.t)+'</time><span class="tag '+e.k+'"><i></i>'+ (labels[e.k]||e.k)+' · '+e.d.toFixed(1)+'s</span><button data-time="'+e.t+'" type="button">播放</button></li>').join('')||'<li>没有符合筛选条件的事件</li>';document.getElementById('event-count').textContent=rows.length+' 个事件';document.querySelectorAll('#near [data-time]').forEach(b=>b.onclick=()=>seek(Number(b.dataset.time)-2,true))}
       function renderNear(){const stamp=Math.floor(offset/2);if(stamp===nearWindow)return;nearWindow=stamp;const active=eventAt(offset);document.querySelectorAll('#near [data-event-index]').forEach(row=>row.classList.toggle('current',Number(row.dataset.eventIndex)===active));const upcoming=nextEvent(offset+0.5);document.getElementById('now-event').textContent=active>=0?'正在听：'+eventText(events[active]):(upcoming?'下一事件：'+eventText(upcoming):'已到录音末尾')}
-      function paint(){index=partAt(offset);const active=eventAt(offset);document.getElementById('cur').textContent=wall(offset);document.getElementById('state').textContent=finished?'已播放完':(playing?'播放中 · 连续播放':'已暂停 · 连续播放');document.getElementById('toggle').textContent=playing?'Ⅱ 暂停':'▶ 播放整夜';document.getElementById('elapsed').textContent=Math.floor(offset/60)+':'+String(Math.floor(offset)%60).padStart(2,'0')+' / '+Math.floor(duration/60)+':'+String(Math.floor(duration)%60).padStart(2,'0');document.getElementById('partlabel').textContent='第 '+(index+1)+' 段 / 共 '+parts.length+' 段';document.getElementById('direct').href=audioUrl(index);const needle=track.querySelector('#needle');if(needle){needle.setAttribute('x1',offset/duration*track.clientWidth);needle.setAttribute('x2',offset/duration*track.clientWidth)}renderNear()}
+      function paint(){index=partAt(offset);const active=eventAt(offset);document.getElementById('cur').textContent=wall(offset);document.getElementById('state').textContent=finished?'已播放完':(playing?'播放中 · 连续播放':'已暂停 · 连续播放');document.getElementById('toggle').textContent=playing?'Ⅱ 暂停':'▶ 播放整夜';document.getElementById('elapsed').textContent=timeline.startSec===null?('已播 '+span(offset)+' / '+span(duration)):(wall(0)+' – '+wall(duration));document.getElementById('partlabel').textContent='第 '+(index+1)+' 段 / 共 '+parts.length+' 段';document.getElementById('direct').href=audioUrl(index);const needle=track.querySelector('#needle');if(needle){needle.setAttribute('x1',offset/duration*track.clientWidth);needle.setAttribute('x2',offset/duration*track.clientWidth)}renderNear()}
       function seek(t,play){finished=false;offset=Math.max(0,Math.min(duration,t));index=partAt(offset);audio.pause();error.hidden=true;audio.dataset.seek=String(Math.max(0,offset-parts[index].s));audio.dataset.play=play?'1':'0';audio.src=audioUrl(index);audio.load();paint()}
       audio.addEventListener('loadedmetadata',()=>{audio.currentTime=Math.min(Number(audio.dataset.seek||0),Math.max(0,audio.duration-.05));if(audio.dataset.play==='1'){audio.dataset.play='0';audio.play().catch(e=>{if(e.name!=='AbortError'){error.hidden=false;error.textContent='播放失败：'+e.message}})}});audio.addEventListener('timeupdate',()=>{offset=parts[index].s+audio.currentTime;paint()});audio.addEventListener('play',()=>{playing=true;finished=false;paint()});audio.addEventListener('pause',()=>{playing=false;paint()});audio.addEventListener('ended',()=>{offset=parts[index].s+parts[index].d;if(auto&&index+1<parts.length)seek(parts[index+1].s,true);else{playing=false;finished=offset>=duration-.1;paint()}});audio.addEventListener('error',()=>{error.hidden=false;error.textContent='音频无法读取，请检查 NAS 连接。'});
       document.getElementById('toggle').onclick=()=>{if(playing||audio.dataset.play==='1'){audio.dataset.play='0';audio.pause();playing=false;paint()}else if(finished){seek(0,true)}else if(!audio.src){seek(offset,true)}else if(audio.readyState<1){audio.dataset.play='1'}else audio.play().catch(e=>{if(e.name!=='AbortError'){error.hidden=false;error.textContent='播放失败：'+e.message}})};document.getElementById('auto').onchange=e=>auto=e.target.checked;
@@ -97,14 +113,14 @@ def _themed_page(
     })();
     """.replace('__DURATION__', str(duration)).replace('__GAIN__', str(int(gain_db)))
     body = f"""
-    <!-- sleepaudio-listen-v3 -->
+    <!-- sleepaudio-listen-v4 -->
     <main><header class="head"><div><p class="kicker">{html.escape(date)} · {html.escape(title)}</p><h1>整夜回放</h1><p>连续分段播放，点击时间线、事件或分段跳转。增益只影响听感，不改变原始测量。</p></div><div class="actions"><a class="btn" href="report.html">查看报告</a>{theme.THEME_BTN}</div></header>
-    <section class="deck" aria-label="整夜播放控制"><div class="player-state"><button class="btn btn--primary play" id="toggle" type="button">▶ 播放整夜</button><div class="player-copy"><strong id="state">已暂停 · 连续播放</strong><span id="now-event">准备从录音开头播放</span></div><span class="clock" id="cur">{view.clock(start_sec or 0)}</span></div>
+    <section class="deck" aria-label="整夜播放控制"><div class="player-state"><button class="btn btn--primary play" id="toggle" type="button">▶ 播放整夜</button><div class="player-copy"><strong id="state">已暂停 · 连续播放</strong><span id="now-event">准备从录音开头播放</span></div><span class="clock" id="cur">{start_label}</span></div>
       <svg class="track" role="slider" tabindex="0" aria-label="整夜播放位置" aria-valuemin="0" aria-valuemax="{duration:.0f}" aria-valuenow="0"></svg>
-      <div class="axis"><span>{view.clock(start_sec or 0)}</span><span>{view.human(duration)}</span><span>{view.clock((start_sec or 0)+duration) if start_sec is not None else view.span(duration)}</span></div>
+      <div class="axis"><span>{start_label}</span><span>{view.human(duration)}</span><span>{end_label}</span></div>
       <div class="controls"><div class="transport"><button class="btn" id="prev" type="button">← 上一事件</button><button class="btn" id="next" type="button">下一事件 →</button></div>
       <div class="gains"><span class="gain-label">回放增益</span><div class="segmented" role="group" aria-label="回放增益">{''.join(f'<button type="button" data-gain="{g}" aria-pressed="{"true" if g == gain_db else "false"}">{"0" if g == 0 else "+"+str(g)} dB</button>' for g in GAIN_CHOICES)}</div></div></div>
-      <div class="meta-row"><span id="partlabel">第 1 段 / 共 {len(rows)} 段</span><i></i><span id="elapsed">0:00 / {view.span(duration)}</span><i></i><label><input type="checkbox" id="auto" checked> 连续播放全部录音</label></div>
+      <div class="meta-row"><span id="partlabel">第 1 段 / 共 {len(rows)} 段</span><i></i><span id="elapsed">{range_label}</span><i></i><label><input type="checkbox" id="auto" checked> 连续播放全部录音</label></div>
       <audio id="audio" preload="none"></audio><p class="err" id="error" hidden></p><p class="note">增益流由 NAS 服务端实时生成，16-bit 限幅；音频分段通过 Range 请求读取。浏览器无法播放时，可<a id="direct" href="../listen/{html.escape(rows[0]['f'], quote=True)}?gain={int(gain_db)}" target="_blank" rel="noopener">直接打开当前音频段</a>。</p>
     </section>
     <div class="columns"><section><h2>事件列表</h2><div class="event-tools" role="group" aria-label="按事件类型筛选"><button class="btn event-filter" type="button" data-filter="all" aria-pressed="true">全部</button><button class="btn event-filter" type="button" data-filter="snore" aria-pressed="false">鼾声</button><button class="btn event-filter" type="button" data-filter="talk" aria-pressed="false">梦话</button><button class="btn event-filter" type="button" data-filter="cough" aria-pressed="false">短促声</button><button class="btn event-filter" type="button" data-filter="noise" aria-pressed="false">噪声</button><button class="btn event-filter" type="button" data-filter="gap" aria-pressed="false">间隙</button><span class="event-count" id="event-count"></span></div><ul class="near" id="near"></ul><p class="note">点击任意事件即可从前 2 秒开始播放；筛选后仍保留整晚时间顺序。</p></section><section><h2>按时间跳转</h2><div class="hours" id="hours" aria-label="按小时跳转"></div><div class="part-grid" id="parts" aria-label="录音分段"></div><p class="note">点击小时筛选该时段的可用分段；间隔依录音实际长度而定。</p></section></div>

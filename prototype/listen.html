@@ -39,7 +39,7 @@
     <div class="deck-sub">
       <span id="partLabel">第 1 段 / 共 95 段</span>
       <i class="sep"></i>
-      <span id="elapsed">已播 0:00 / 7:52:10</span>
+      <span id="elapsed">23:12 – 07:04</span>
       <i class="sep"></i>
       <span id="stateLabel">已暂停</span>
       <i class="sep"></i>
@@ -257,7 +257,7 @@
 
   function paint(updateNear) {
     curTime.textContent = P.wall(offset);
-    elapsed.textContent = '已播 ' + P.span(offset) + ' / ' + P.span(D);
+    elapsed.textContent = P.wall(0, false) + ' – ' + P.wall(D, false);
     const p = partIndex();
     partLabel.textContent = '第 ' + (p + 1) + ' 段 / 共 ' + parts.length + ' 段';
     stateLabel.textContent = playing ? '播放中' : (offset >= D ? '已结束' : '已暂停');

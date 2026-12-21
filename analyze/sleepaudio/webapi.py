@@ -21,7 +21,7 @@ from typing import Any
 
 from .config import Config
 
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.1.1"
 SESSION_RE = re.compile(r"^session-[A-Za-z0-9._-]+$")
 SAMPLE_RATE = 16000
 BYTES_PER_SEC = SAMPLE_RATE * 2
