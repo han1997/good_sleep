@@ -1315,7 +1315,7 @@
       ['分析位置', 'NAS 上完成（watch.py · Python）'],
       ['待分析录音', PENDING.length + ' 段'],
       ['NAS 分析队列', WEBINFO.jobAnalyzing ? '正在分析' : '空闲'],
-      ['版本', 'good_sleep App ' + (WEBINFO.version || '1.1.1')]
+      ['版本', 'good_sleep App ' + (WEBINFO.version || '1.1.2')]
     ];
     const html = '<div class="sheet-grab"><i></i></div><div class="sheet-body">' +
       '<div class="sheet-title-row"><h2>NAS 服务信息</h2>' +
@@ -3105,6 +3105,10 @@
     if (!API_ONLINE && !NIGHTS.length) return;
     const r = parseHash();
     const tab = TABS.indexOf(r.path) >= 0 ? r.path : 'tonight';
+    // Leaving Tonight after a finished report (to read/listen/settings) ends
+    // the done state, so coming back shows "开始录音" instead of staying on
+    // "看报告" until the app is restarted.
+    if (NATIVE && tab !== 'tonight' && rec.phase === 'done') nativePhase('idle');
     if (!NIGHTS.length) { showEmptyView(tab); return; }
     const params = r.params;
 
@@ -3174,6 +3178,9 @@
       let resumeAt = 0;
       window.GSAppNative = {
         resume: function () {
+          // "报告已生成" is only a moment on the Tonight page; returning to
+          // the App later should offer a new recording without a restart.
+          if (rec.phase === 'done') nativePhase('idle');
           nativeTick();
           // Coming back from the settings screen: pick up a changed NAS address.
           if (Date.now() - resumeAt < 1500) return;

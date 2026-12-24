@@ -2361,6 +2361,7 @@
   function applyRoute() {
     const r = parseHash();
     const tab = TABS.indexOf(r.path) >= 0 ? r.path : 'tonight';
+    if (tab !== 'tonight' && rec.phase === 'done') setRecPhase('idle');
     const params = r.params;
 
     const nid = params.get('night');
